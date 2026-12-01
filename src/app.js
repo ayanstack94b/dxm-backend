@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import errorHandler from "./middleware/errorHandler.js";
-
+import notFound from "./middleware/notFound.js";
 const app = express();
 
 // Security middleware
@@ -25,6 +25,9 @@ app.get("/api/health", (req, res) => {
     message: "DXM India API is running",
   });
 });
+
+app.use(notFound);
+app.use(errorHandler);
 
 // Centralized error handler
 app.use(errorHandler);
