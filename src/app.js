@@ -4,6 +4,8 @@ import helmet from "helmet";
 import morgan from "morgan";
 import errorHandler from "./middleware/errorHandler.js";
 import notFound from "./middleware/notFound.js";
+import v1Router from "./routes/v1/index.js";
+
 const app = express();
 
 // Security middleware
@@ -26,6 +28,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+app.use("/api/v1", v1Router);
 app.use(notFound);
 app.use(errorHandler);
 
