@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
+import errorHandler from "./middleware/errorHandler.js";
 
 const app = express();
 
@@ -24,5 +25,8 @@ app.get("/api/health", (req, res) => {
     message: "DXM India API is running",
   });
 });
+
+// Centralized error handler
+app.use(errorHandler);
 
 export default app;
