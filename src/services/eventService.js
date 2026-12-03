@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import BandDirectory from "../models/BandDirectory.js";
 
-// Normalise band names to prevent case and spacing duplicates
 const normalizeBandName = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 // Save new bands without overwriting existing directory entries
@@ -24,9 +23,7 @@ const saveBandsToDirectory = async (bands, session) => {
   for (const band of uniqueBands.values()) {
     await BandDirectory.updateOne(
       { normalizedName: band.normalizedName },
-      {
-        $setOnInsert: band,
-      },
+      { $setOnInsert: band },
       {
         upsert: true,
         runValidators: true,
@@ -37,8 +34,139 @@ const saveBandsToDirectory = async (bands, session) => {
 };
 
 // Get bands according to event type
-const getEventBands = (eventData) => {
-  return eventData.type === "gig" ? eventData.lineup || [] : eventData.bands || [];
+const getEventBands = (eventData) =>
+  eventData.type === "gig" ? eventData.lineup || [] : eventData.bands || [];
+
+// Validate nested fields in event payloads
+const validateNestedEventFields = (data) => {
+  const nestedObjectFields = {
+    poster: ["url", "publicId"],
+    venue: ["name", "city", "address"],
+    ticketing: ["platform", "customPlatformName", "url"],
+  };
+
+  const nestedArrayFields = {
+    lineup: ["bandName", "linkUrl"],
+    bands: ["bandName", "linkUrl"],
+    stops: ["city", "eventName", "date"],
+  };
+
+  // Validate nested objects
+  for (const [field, allowedKeys] of Object.entries(nestedObjectFields)) {
+    if (field in data) {
+      const value = data[field];
+
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        const error = new Error(`${field} must be a valid object.`);
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const invalidKeys = Object.keys(value).filter((key) => !allowedKeys.includes(key));
+
+      if (invalidKeys.length > 0) {
+        const error = new Error(`Invalid fields in ${field}: ${invalidKeys.join(", ")}`);
+        error.statusCode = 400;
+        throw error;
+      }
+    }
+  }
+
+  // Validate nested arrays
+  for (const [field, allowedKeys] of Object.entries(nestedArrayFields)) {
+    if (field in data) {
+      const value = data[field];
+
+      if (!Array.isArray(value)) {
+        const error = new Error(`${field} must be an array.`);
+        error.statusCode = 400;
+        throw error;
+      }
+
+      for (const item of value) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          const error = new Error(`Each item in ${field} must be a valid object.`);
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const invalidKeys = Object.keys(item).filter((key) => !allowedKeys.includes(key));
+
+        if (invalidKeys.length > 0) {
+          const error = new Error(`Invalid fields in ${field}: ${invalidKeys.join(", ")}`);
+          error.statusCode = 400;
+          throw error;
+        }
+      }
+    }
+  }
+};
+
+// Validate fields allowed when creating an event
+const validateEventCreateData = (eventData) => {
+  if (!eventData || typeof eventData !== "object" || Array.isArray(eventData)) {
+    const error = new Error("Invalid event creation data.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const sharedFields = [
+    "type",
+    "title",
+    "slug",
+    "description",
+    "poster",
+    "timezone",
+    "ticketing",
+    "status",
+  ];
+
+  const typeSpecificFields =
+    eventData.type === "gig"
+      ? ["startDateTime", "endDateTime", "venue", "lineup"]
+      : eventData.type === "tour"
+        ? ["bands", "stops"]
+        : [];
+
+  const allowedFields = new Set([...sharedFields, ...typeSpecificFields]);
+
+  const invalidFields = Object.keys(eventData).filter((field) => !allowedFields.has(field));
+
+  if (invalidFields.length > 0) {
+    const error = new Error(
+      `These fields are not allowed for this event type: ${invalidFields.join(", ")}`,
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  validateNestedEventFields(eventData);
+};
+
+// Validate fields allowed for event updates
+const validateEventUpdateData = (updateData, eventType) => {
+  if (!updateData || typeof updateData !== "object" || Array.isArray(updateData)) {
+    const error = new Error("Invalid event update data.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const sharedFields = ["title", "description", "poster", "timezone", "ticketing", "status"];
+
+  const typeSpecificFields =
+    eventType === "gig" ? ["startDateTime", "endDateTime", "venue", "lineup"] : ["bands", "stops"];
+
+  const allowedFields = new Set([...sharedFields, ...typeSpecificFields]);
+
+  const invalidFields = Object.keys(updateData).filter((field) => !allowedFields.has(field));
+
+  if (invalidFields.length > 0) {
+    const error = new Error(`These fields cannot be updated: ${invalidFields.join(", ")}`);
+    error.statusCode = 400;
+    throw error;
+  }
+
+  validateNestedEventFields(updateData);
 };
 
 // Create a Gig or Tour
@@ -49,13 +177,13 @@ export const createEvent = async (eventData) => {
     let createdEvent;
 
     await session.withTransaction(async () => {
+      validateEventCreateData(eventData);
+
       const event = new Event(eventData);
 
       await event.save({ session });
 
-      const bands = getEventBands(eventData);
-
-      await saveBandsToDirectory(bands, session);
+      await saveBandsToDirectory(getEventBands(event), session);
 
       createdEvent = event;
     });
@@ -82,20 +210,29 @@ export const updateEvent = async (eventId, updateData) => {
         throw error;
       }
 
-      // Prevent changing an existing event's type
       if (updateData.type && updateData.type !== event.type) {
         const error = new Error("Event type cannot be changed after creation.");
         error.statusCode = 400;
         throw error;
       }
 
+      // Remember bands already present before updating
+      const existingBandNames = new Set(
+        getEventBands(event).map((band) => normalizeBandName(band.bandName)),
+      );
+
+      validateEventUpdateData(updateData, event.type);
+
       event.set(updateData);
 
       await event.save({ session });
 
-      const bands = getEventBands(event);
+      // Only save newly added bands
+      const newlyAddedBands = getEventBands(event).filter(
+        (band) => !existingBandNames.has(normalizeBandName(band.bandName)),
+      );
 
-      await saveBandsToDirectory(bands, session);
+      await saveBandsToDirectory(newlyAddedBands, session);
 
       updatedEvent = event;
     });

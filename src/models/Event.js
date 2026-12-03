@@ -65,6 +65,22 @@ const venueSchema = new Schema(
   { _id: false },
 );
 
+
+const isValidDateOnly = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+};
+
+
+
 // Individual tour stop
 const tourStopSchema = new Schema(
   {
@@ -75,12 +91,18 @@ const tourStopSchema = new Schema(
     },
     eventName: {
       type: String,
+      trim: true,
+      default: "",
+    },
+
+    date: {
+      type: String,
       required: true,
       trim: true,
-    },
-    date: {
-      type: Date,
-      required: true,
+      validate: {
+        validator: isValidDateOnly,
+        message: "Tour stop date must be a valid date in YYYY-MM-DD format.",
+      },
     },
   },
   { _id: false },
@@ -168,6 +190,17 @@ const eventSchema = new Schema(
       type: String,
       default: "Asia/Kolkata",
       trim: true,
+      validate: {
+        validator: (value) => {
+          try {
+            Intl.DateTimeFormat(undefined, { timeZone: value });
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        message: "Please provide a valid IANA timezone.",
+      },
     },
 
     venue: {
@@ -227,6 +260,33 @@ const eventSchema = new Schema(
     timestamps: true,
   },
 );
+
+// Prevent gig and tour documents from containing each other's fields
+eventSchema.pre("validate", function () {
+  if (this.type === "gig") {
+    if (this.bands.length > 0 || this.stops.length > 0) {
+      this.invalidate(
+        "type",
+        "A gig cannot contain tour-specific fields (bands or stops).",
+      );
+    }
+  }
+
+  if (this.type === "tour") {
+    if (
+      this.startDateTime ||
+      this.endDateTime ||
+      this.venue ||
+      this.lineup.length > 0
+    ) {
+      this.invalidate(
+        "type",
+        "A tour cannot contain gig-specific fields (dates, venue or lineup).",
+      );
+    }
+  }
+});
+
 
 // Indexes
 eventSchema.index({ type: 1, status: 1, startDateTime: 1 });
