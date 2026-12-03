@@ -2,6 +2,9 @@ import express from "express";
 
 import eventRoutes from "./eventRoutes.js";
 import bandDirectoryRoutes from "./bandDirectoryRoutes.js";
+import adminEventRoutes from "./adminEventRoutes.js";
+
+
 
 const router = express.Router();
 
@@ -13,7 +16,10 @@ router.get("/health", (req, res) => {
   });
 });
 
-// Event management
+// Admin event management — register before the public slug route
+router.use("/events/admin", adminEventRoutes);
+
+// Public event routes
 router.use("/events", eventRoutes);
 
 // Band directory management
