@@ -30,6 +30,6 @@ app.use(notFound);
 app.use(errorHandler);
 
 // Centralized error handler
-app.use(errorHandler);
+
 
 export default app;

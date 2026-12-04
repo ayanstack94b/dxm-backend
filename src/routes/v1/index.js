@@ -4,7 +4,7 @@ import eventRoutes from "./eventRoutes.js";
 import bandDirectoryRoutes from "./bandDirectoryRoutes.js";
 import adminEventRoutes from "./adminEventRoutes.js";
 import bandApplicationRoutes from "./bandApplicationRoutes.js";
-
+import authRoutes from "./authRoutes.js";
 
 const router = express.Router();
 
@@ -15,6 +15,9 @@ router.get("/health", (req, res) => {
     message: "DXM India API is running",
   });
 });
+
+// Authentication
+router.use("/auth", authRoutes);
 
 // Admin event management — register before the public slug route
 router.use("/events/admin", adminEventRoutes);
