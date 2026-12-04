@@ -3,6 +3,9 @@ import {
   createEvent as createEventService,
   updateEvent as updateEventService,
 } from "../services/eventService.js";
+import validateEventQuery from "../utils/validateEventQuery.js";
+
+
 
 // Create a Gig or Tour
 export const createEvent = async (req, res, next) => {
@@ -20,10 +23,11 @@ export const createEvent = async (req, res, next) => {
 };
 
 
+
 // Get all events with optional filters and pagination (Admin)
 export const getEvents = async (req, res, next) => {
   try {
-    const { type, status, search, page = "1", limit = "10" } = req.query;
+    const { type, status } = req.query;
 
     // Validate event type
     if (type && !["gig", "tour"].includes(type)) {
@@ -41,35 +45,9 @@ export const getEvents = async (req, res, next) => {
       throw error;
     }
 
-    // Validate pagination
-    const currentPage = Number(page);
-    const pageLimit = Number(limit);
-
-    if (
-      !Number.isInteger(currentPage) ||
-      currentPage < 1
-    ) {
-      const error = new Error("Page must be a positive integer.");
-      error.statusCode = 400;
-      throw error;
-    }
-
-    if (
-      !Number.isInteger(pageLimit) ||
-      pageLimit < 1 ||
-      pageLimit > 100
-    ) {
-      const error = new Error("Limit must be between 1 and 100.");
-      error.statusCode = 400;
-      throw error;
-    }
-
-    // Validate search
-    if (search !== undefined && search.trim().length > 100) {
-      const error = new Error("Search cannot exceed 100 characters.");
-      error.statusCode = 400;
-      throw error;
-    }
+    // Validate pagination and search
+    const { currentPage, pageLimit, searchTerm } =
+      validateEventQuery(req.query);
 
     const filter = {};
 
@@ -81,9 +59,9 @@ export const getEvents = async (req, res, next) => {
       filter.status = status;
     }
 
-    if (search?.trim()) {
+    if (searchTerm) {
       filter.title = {
-        $regex: search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        $regex: searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
         $options: "i",
       };
     }
@@ -117,7 +95,7 @@ export const getEvents = async (req, res, next) => {
 // Get published events for the public website
 export const getPublicEvents = async (req, res, next) => {
   try {
-    const { type, search, page = "1", limit = "10" } = req.query;
+    const { type } = req.query;
 
     // Validate event type
     if (type && !["gig", "tour"].includes(type)) {
@@ -126,35 +104,9 @@ export const getPublicEvents = async (req, res, next) => {
       throw error;
     }
 
-    // Validate pagination
-    const currentPage = Number(page);
-    const pageLimit = Number(limit);
-
-    if (
-      !Number.isInteger(currentPage) ||
-      currentPage < 1
-    ) {
-      const error = new Error("Page must be a positive integer.");
-      error.statusCode = 400;
-      throw error;
-    }
-
-    if (
-      !Number.isInteger(pageLimit) ||
-      pageLimit < 1 ||
-      pageLimit > 100
-    ) {
-      const error = new Error("Limit must be between 1 and 100.");
-      error.statusCode = 400;
-      throw error;
-    }
-
-    // Validate search
-    if (search !== undefined && search.trim().length > 100) {
-      const error = new Error("Search cannot exceed 100 characters.");
-      error.statusCode = 400;
-      throw error;
-    }
+    // Validate pagination and search
+    const { currentPage, pageLimit, searchTerm } =
+      validateEventQuery(req.query);
 
     const filter = {
       status: "published",
@@ -164,9 +116,9 @@ export const getPublicEvents = async (req, res, next) => {
       filter.type = type;
     }
 
-    if (search?.trim()) {
+    if (searchTerm) {
       filter.title = {
-        $regex: search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        $regex: searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
         $options: "i",
       };
     }

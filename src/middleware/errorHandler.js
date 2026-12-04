@@ -7,7 +7,15 @@ const errorHandler = (err, req, res, _next) => {
 
     return res.status(409).json({
       success: false,
-      message: `An event with this ${field} already exists.`,
+      message: `A record with this ${field} already exists.`,
+    });
+  }
+
+  // Mongoose validation error
+  if (err.name === "ValidationError") {
+    return res.status(400).json({
+      success: false,
+      message: err.message,
     });
   }
 

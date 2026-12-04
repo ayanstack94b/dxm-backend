@@ -1,0 +1,51 @@
+import {
+  createBandApplication as createBandApplicationService,
+  getApplications as getApplicationsService,
+  updateApplicationStatus as updateApplicationStatusService,
+} from "../services/bandApplicationService.js";
+
+// Submit a new band application (Public)
+export const createBandApplication = async (req, res, next) => {
+  try {
+    const application = await createBandApplicationService(req.body);
+
+    res.status(201).json({
+      success: true,
+      message: "Application submitted successfully",
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get all band applications (Admin)
+export const getApplications = async (req, res, next) => {
+  try {
+    const result = await getApplicationsService(req.query);
+
+    res.status(200).json({
+      success: true,
+      data: result.applications,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update application review status (Admin)
+export const updateApplicationStatus = async (req, res, next) => {
+  try {
+    const application = await updateApplicationStatusService(req.params.id, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: "Application status updated successfully",
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+

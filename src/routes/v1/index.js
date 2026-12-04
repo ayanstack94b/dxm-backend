@@ -3,7 +3,7 @@ import express from "express";
 import eventRoutes from "./eventRoutes.js";
 import bandDirectoryRoutes from "./bandDirectoryRoutes.js";
 import adminEventRoutes from "./adminEventRoutes.js";
-
+import bandApplicationRoutes from "./bandApplicationRoutes.js";
 
 
 const router = express.Router();
@@ -25,4 +25,6 @@ router.use("/events", eventRoutes);
 // Band directory management
 router.use("/bands", bandDirectoryRoutes);
 
+// Public band application submissions
+router.use("/applications", bandApplicationRoutes);
 export default router;

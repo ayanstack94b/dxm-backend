@@ -1,4 +1,5 @@
 import "dotenv/config";
+
 const requiredEnvVars = ["MONGODB_URI"];
 
 for (const variable of requiredEnvVars) {
