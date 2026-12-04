@@ -1,5 +1,5 @@
 import { Router } from "express";
-
+import authMiddleware from "../../middleware/authMiddleware.js";
 import {
   searchBandSuggestions,
   getAllBands,
@@ -10,20 +10,16 @@ import {
 import validateObjectId from "../../middleware/validateObjectId.js";
 const router = Router();
 
-// Band autocomplete
+// Public band autocomplete
 router.get("/search", searchBandSuggestions);
 
-// Get all bands
-router.get("/", getAllBands);
+// Protected admin routes
+router.get("/", authMiddleware, getAllBands);
 
-// Get a single band
-router.get("/:id", validateObjectId, getBand);
+router.get("/:id", authMiddleware, validateObjectId, getBand);
 
+router.patch("/:id", authMiddleware, validateObjectId, updateBand);
 
-// Update a band
-router.patch("/:id", validateObjectId, updateBand);
-
-// Delete a band
-router.delete("/:id", validateObjectId, deleteBand);
+router.delete("/:id", authMiddleware, validateObjectId, deleteBand);
 
 export default router;

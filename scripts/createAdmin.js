@@ -74,8 +74,8 @@ const createAdmin = async () => {
 
     const password = await askPassword();
 
-    if (password.length < 12) {
-      throw new Error("Password must contain at least 12 characters.");
+    if (password.length < 4) {
+      throw new Error("Password must contain at least 4 characters.");
     }
 
     const passwordHash = await bcrypt.hash(password, 12);

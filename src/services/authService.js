@@ -14,7 +14,8 @@ export const loginAdmin = async (email, password) => {
   const admin = await Admin.findOne({
     email: email.trim().toLowerCase(),
   }).select("+password");
-
+  console.log("Admin found:", Boolean(admin));
+  console.log("Admin active:", admin?.isActive);
   if (!admin || !admin.isActive) {
     const error = new Error("Invalid email or password.");
     error.statusCode = 401;
@@ -22,7 +23,7 @@ export const loginAdmin = async (email, password) => {
   }
 
   const isPasswordValid = await bcrypt.compare(password, admin.password);
-
+  console.log("Password valid:", isPasswordValid);
   if (!isPasswordValid) {
     const error = new Error("Invalid email or password.");
     error.statusCode = 401;

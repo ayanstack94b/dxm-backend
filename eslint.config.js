@@ -59,4 +59,15 @@ export default [
       "security/detect-non-literal-regexp": "warn",
     },
   },
+  {
+    files: ["scripts/**/*.js"],
+
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
 ];
