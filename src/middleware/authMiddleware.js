@@ -12,9 +12,23 @@ const authMiddleware = async (req, res, next) => {
       throw error;
     }
 
-    const token = authHeader.split(" ")[1];
+    const [scheme, token, ...extraParts] = authHeader.split(" ");
 
-    const decoded = jwt.verify(token, env.jwtSecret);
+    if (scheme !== "Bearer" || !token || extraParts.length > 0) {
+      const error = new Error("Invalid authentication header.");
+      error.statusCode = 401;
+      throw error;
+    }
+
+    const decoded = jwt.verify(token, env.jwtSecret, {
+      algorithms: ["HS256"],
+    });
+
+    if (typeof decoded.adminId !== "string" || decoded.tokenVersion === undefined) {
+      const error = new Error("Invalid authentication token.");
+      error.statusCode = 401;
+      throw error;
+    }
 
     const admin = await Admin.findById(decoded.adminId).select("-password");
 

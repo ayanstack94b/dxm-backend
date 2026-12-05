@@ -1,5 +1,5 @@
 const errorHandler = (err, req, res, _next) => {
-  console.error(err.stack);
+  console.error(err);
 
   // MongoDB duplicate key error
   if (err.code === 11000) {
@@ -19,9 +19,17 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  res.status(err.statusCode || 500).json({
+  const statusCode =
+    Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600
+      ? err.statusCode
+      : 500;
+
+  const message =
+    statusCode === 500 ? "Internal Server Error" : err.message || "Something went wrong.";
+
+  return res.status(statusCode).json({
     success: false,
-    message: err.message || "Internal Server Error",
+    message,
   });
 };
 

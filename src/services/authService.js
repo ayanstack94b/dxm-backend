@@ -3,8 +3,7 @@ import jwt from "jsonwebtoken";
 import Admin from "../models/Admin.js";
 import env from "../config/env.js";
 import crypto from "crypto";
-import { sendPasswordResetEmail } from "./emailService.js";
-
+import { sendPasswordResetEmail, sendEmailVerificationEmail } from "./emailService.js";
 
 
 // Admin login
@@ -107,6 +106,7 @@ export const changeAdminPassword = async (adminId, currentPassword, newPassword)
 };
 
 // Change admin email
+
 export const changeAdminEmail = async (adminId, currentPassword, newEmail) => {
   if (
     typeof currentPassword !== "string" ||
@@ -137,6 +137,12 @@ export const changeAdminEmail = async (adminId, currentPassword, newEmail) => {
 
   const normalizedEmail = newEmail.trim().toLowerCase();
 
+  if (normalizedEmail === admin.email) {
+    const error = new Error("New email must be different from the current email.");
+    error.statusCode = 400;
+    throw error;
+  }
+
   const existingAdmin = await Admin.findOne({
     email: normalizedEmail,
     _id: { $ne: adminId },
@@ -148,7 +154,75 @@ export const changeAdminEmail = async (adminId, currentPassword, newEmail) => {
     throw error;
   }
 
-  admin.email = normalizedEmail;
+  const verificationToken = crypto.randomBytes(32).toString("hex");
+
+  admin.pendingEmail = normalizedEmail;
+  admin.emailVerificationToken = crypto
+    .createHash("sha256")
+    .update(verificationToken)
+    .digest("hex");
+  admin.emailVerificationExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+  await admin.save();
+
+  const verificationUrl = new URL("/verify-email", env.adminFrontendUrl);
+
+  verificationUrl.searchParams.set("token", verificationToken);
+
+  try {
+    await sendEmailVerificationEmail(normalizedEmail, verificationUrl.toString());
+  } catch (error) {
+    admin.pendingEmail = null;
+    admin.emailVerificationToken = null;
+    admin.emailVerificationExpires = null;
+    await admin.save();
+
+    throw error;
+  }
+
+  return {
+    message: "Verification email sent. Your current email remains unchanged until verification.",
+  };
+};
+
+
+
+export const verifyAdminEmail = async (token) => {
+  if (typeof token !== "string" || !token.trim()) {
+    const error = new Error("A valid email verification token is required.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
+  const admin = await Admin.findOne({
+    emailVerificationToken: hashedToken,
+    emailVerificationExpires: { $gt: new Date() },
+    isActive: true,
+  }).select("+emailVerificationToken +emailVerificationExpires");
+
+  if (!admin || !admin.pendingEmail) {
+    const error = new Error("Invalid or expired email verification link.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const existingAdmin = await Admin.findOne({
+    email: admin.pendingEmail,
+    _id: { $ne: admin._id },
+  });
+
+  if (existingAdmin) {
+    const error = new Error("This email is already in use.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  admin.email = admin.pendingEmail;
+  admin.pendingEmail = null;
+  admin.emailVerificationToken = null;
+  admin.emailVerificationExpires = null;
   admin.tokenVersion += 1;
 
   await admin.save();
@@ -159,6 +233,7 @@ export const changeAdminEmail = async (adminId, currentPassword, newEmail) => {
     email: admin.email,
   };
 };
+
 
 
 

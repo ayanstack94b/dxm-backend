@@ -12,9 +12,17 @@ const app = express();
 app.use(helmet());
 
 // CORS
+const allowedOrigins = ["http://localhost:3000", "http://localhost:3001"];
+
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
   }),
 );
 
@@ -22,14 +30,11 @@ app.use(
 app.use(morgan("dev"));
 
 // Parse JSON requests
-app.use(express.json());
-
+app.use(express.json({ limit: "1mb" }));
 
 app.use("/api/v1", v1Router);
+
 app.use(notFound);
 app.use(errorHandler);
-
-// Centralized error handler
-
 
 export default app;

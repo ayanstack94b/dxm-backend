@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
 import BandDirectory from "../models/BandDirectory.js";
+import { deleteImage } from "./cloudinaryService.js";
 
 const normalizeBandName = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -200,6 +201,8 @@ export const updateEvent = async (eventId, updateData) => {
 
   try {
     let updatedEvent;
+    let oldPosterPublicId = null;
+    let newPosterPublicId = null;
 
     await session.withTransaction(async () => {
       const event = await Event.findById(eventId).session(session);
@@ -223,6 +226,11 @@ export const updateEvent = async (eventId, updateData) => {
 
       validateEventUpdateData(updateData, event.type);
 
+      if (updateData.poster && updateData.poster.publicId !== event.poster.publicId) {
+        oldPosterPublicId = event.poster.publicId;
+        newPosterPublicId = updateData.poster.publicId;
+      }
+
       event.set(updateData);
 
       await event.save({ session });
@@ -237,7 +245,21 @@ export const updateEvent = async (eventId, updateData) => {
       updatedEvent = event;
     });
 
+
+    if (oldPosterPublicId && newPosterPublicId) {
+      try {
+        await deleteImage(oldPosterPublicId);
+      } catch (error) {
+        console.error(
+          "Failed to delete old event poster from Cloudinary:",
+          error.message,
+        );
+      }
+    }
+
     return updatedEvent;
+
+
   } finally {
     await session.endSession();
   }

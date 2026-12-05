@@ -28,3 +28,33 @@ export const sendPasswordResetEmail = async (email, resetUrl) => {
 
   return data;
 };
+
+
+
+
+export const sendEmailVerificationEmail = async (email, verificationUrl) => {
+  if (!env.resendApiKey) {
+    throw new Error("Resend API key is not configured.");
+  }
+
+  const { data, error } = await resend.emails.send({
+    from: "DXM India <onboarding@resend.dev>",
+    to: [email],
+    subject: "Verify your new DXM Admin email",
+    html: `
+      <h2>Email Change Verification</h2>
+      <p>We received a request to change your DXM Admin email address.</p>
+      <p>Click the link below to verify ownership of this email:</p>
+      <a href="${verificationUrl}">Verify Email Address</a>
+      <p>This link will expire in 15 minutes.</p>
+      <p>If you did not request this change, ignore this email.</p>
+    `,
+  });
+
+  if (error) {
+    throw new Error(`Email verification failed: ${error.message}`);
+  }
+
+  return data;
+};
+

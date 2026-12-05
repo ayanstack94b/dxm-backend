@@ -16,6 +16,9 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "1d",
   resendApiKey: process.env.RESEND_API_KEY,
   adminFrontendUrl: process.env.ADMIN_FRONTEND_URL || "http://localhost:3001",
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY,
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,
 };
 
 export default env;

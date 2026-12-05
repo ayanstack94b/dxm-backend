@@ -6,6 +6,7 @@ import {
   changeEmail,
   forgotPassword,
   resetPassword,
+  verifyEmail,
 } from "../../controllers/authController.js";
 
 import authMiddleware from "../../middleware/authMiddleware.js";
@@ -18,6 +19,7 @@ const router = Router();
 router.post("/login", loginRateLimiter, login);
 router.post("/forgot-password", passwordResetRateLimiter, forgotPassword);
 router.post("/reset-password", passwordResetRateLimiter, resetPassword);
+router.post("/verify-email", passwordResetRateLimiter, verifyEmail);
 
 // Protected credential management
 router.patch("/change-password", authMiddleware, changePassword);

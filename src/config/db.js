@@ -2,14 +2,16 @@ import mongoose from "mongoose";
 import env from "./env.js";
 
 const connectDB = async () => {
-  try {
-    await mongoose.connect(env.mongodbUri);
+  await mongoose.connect(env.mongodbUri);
 
-    console.log("MongoDB connected successfully");
-  } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
-    process.exit(1);
-  }
+  console.log("MongoDB connected successfully");
 };
 
+const disconnectDB = async () => {
+  await mongoose.disconnect();
+
+  console.log("MongoDB disconnected successfully");
+};
+
+export { disconnectDB };
 export default connectDB;
