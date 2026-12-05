@@ -1,14 +1,23 @@
 import { Router } from "express";
 
-import { login, changePassword, changeEmail } from "../../controllers/authController.js";
+import {
+  login,
+  changePassword,
+  changeEmail,
+  forgotPassword,
+  resetPassword,
+} from "../../controllers/authController.js";
 
 import authMiddleware from "../../middleware/authMiddleware.js";
 import loginRateLimiter from "../../middleware/loginRateLimiter.js";
+import passwordResetRateLimiter from "../../middleware/passwordResetRateLimiter.js";
 
 const router = Router();
 
-// Public login
+// Public authentication
 router.post("/login", loginRateLimiter, login);
+router.post("/forgot-password", passwordResetRateLimiter, forgotPassword);
+router.post("/reset-password", passwordResetRateLimiter, resetPassword);
 
 // Protected credential management
 router.patch("/change-password", authMiddleware, changePassword);

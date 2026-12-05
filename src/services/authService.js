@@ -2,6 +2,10 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Admin from "../models/Admin.js";
 import env from "../config/env.js";
+import crypto from "crypto";
+import { sendPasswordResetEmail } from "./emailService.js";
+
+
 
 // Admin login
 export const loginAdmin = async (email, password) => {
@@ -57,10 +61,10 @@ export const changeAdminPassword = async (adminId, currentPassword, newPassword)
     typeof currentPassword !== "string" ||
     !currentPassword ||
     typeof newPassword !== "string" ||
-    newPassword.length < 4
+    newPassword.length < 8
   ) {
     const error = new Error(
-      "Current password and a new password of at least 4 characters are required.",
+      "Current password and a new password of at least 8 characters are required.",
     );
     error.statusCode = 400;
     throw error;
@@ -155,3 +159,116 @@ export const changeAdminEmail = async (adminId, currentPassword, newEmail) => {
     email: admin.email,
   };
 };
+
+
+
+export const createPasswordResetToken = async (email) => {
+  if (typeof email !== "string" || !email.trim()) {
+    const error = new Error("Email is required.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const admin = await Admin.findOne({
+    email: email.trim().toLowerCase(),
+    isActive: true,
+  });
+
+  // Generic result prevents revealing whether an account exists.
+  if (!admin) {
+    return null;
+  }
+
+  const resetToken = crypto.randomBytes(32).toString("hex");
+
+  admin.passwordResetToken = crypto.createHash("sha256").update(resetToken).digest("hex");
+
+  admin.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+  await admin.save();
+
+  return resetToken;
+};
+
+
+
+
+export const requestPasswordReset = async (email) => {
+  const resetToken = await createPasswordResetToken(email);
+
+  // Always allow the controller to return a generic response.
+  if (!resetToken) {
+    return;
+  }
+
+  const resetUrl = new URL("/reset-password", env.adminFrontendUrl);
+
+  resetUrl.searchParams.set("token", resetToken);
+
+  try {
+    await sendPasswordResetEmail(email.trim().toLowerCase(), resetUrl.toString());
+  } catch (error) {
+    // Remove the unused token if email delivery fails.
+    const hashedToken = crypto.createHash("sha256").update(resetToken).digest("hex");
+
+    await Admin.findOneAndUpdate(
+      { passwordResetToken: hashedToken },
+      {
+        $set: {
+          passwordResetToken: null,
+          passwordResetExpires: null,
+        },
+      },
+    );
+
+    throw error;
+  }
+};
+
+
+
+export const resetAdminPassword = async (token, newPassword) => {
+  if (
+    typeof token !== "string" ||
+    !token.trim() ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 8
+  ) {
+    const error = new Error(
+      "A valid reset token and password of at least 8 characters are required.",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
+  const admin = await Admin.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpires: { $gt: new Date() },
+    isActive: true,
+  }).select("+password +passwordResetToken +passwordResetExpires");
+
+  if (!admin) {
+    const error = new Error("Invalid or expired password reset link.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const isSamePassword = await bcrypt.compare(newPassword, admin.password);
+
+  if (isSamePassword) {
+    const error = new Error("New password must be different from the current password.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  admin.password = await bcrypt.hash(newPassword, 12);
+  admin.tokenVersion += 1;
+  admin.passwordResetToken = null;
+  admin.passwordResetExpires = null;
+
+  await admin.save();
+};
+
+

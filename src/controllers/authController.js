@@ -1,4 +1,10 @@
-import { loginAdmin, changeAdminPassword, changeAdminEmail } from "../services/authService.js";
+import {
+  loginAdmin,
+  changeAdminPassword,
+  changeAdminEmail,
+  requestPasswordReset,
+  resetAdminPassword,
+} from "../services/authService.js";
 
 // Admin login
 export const login = async (req, res, next) => {
@@ -45,6 +51,44 @@ export const changeEmail = async (req, res, next) => {
       success: true,
       message: "Email changed successfully. Please log in again.",
       data: { admin },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Request password reset
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    await requestPasswordReset(email);
+
+    res.status(200).json({
+      success: true,
+      message: "If an account exists with this email, a password reset link will be sent.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Reset admin password
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { token, newPassword, confirmPassword } = req.body;
+
+    if (newPassword !== confirmPassword) {
+      const error = new Error("Passwords do not match.");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    await resetAdminPassword(token, newPassword);
+
+    res.status(200).json({
+      success: true,
+      message: "Password reset successfully. Please log in again.",
     });
   } catch (error) {
     next(error);

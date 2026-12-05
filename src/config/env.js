@@ -14,6 +14,8 @@ const env = {
   mongodbUri: process.env.MONGODB_URI,
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "1d",
+  resendApiKey: process.env.RESEND_API_KEY,
+  adminFrontendUrl: process.env.ADMIN_FRONTEND_URL || "http://localhost:3001",
 };
 
 export default env;
