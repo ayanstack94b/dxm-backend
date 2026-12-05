@@ -4,7 +4,7 @@ import {
   updateEvent as updateEventService,
 } from "../services/eventService.js";
 import validateEventQuery from "../utils/validateEventQuery.js";
-
+import { deleteImage } from "../services/cloudinaryService.js";
 
 
 // Create a Gig or Tour
@@ -211,6 +211,7 @@ export const updateEvent = async (req, res, next) => {
   }
 };
 
+
 // Delete an event
 export const deleteEvent = async (req, res, next) => {
   try {
@@ -220,6 +221,17 @@ export const deleteEvent = async (req, res, next) => {
       const error = new Error("Event not found");
       error.statusCode = 404;
       throw error;
+    }
+
+    if (event.poster?.publicId) {
+      try {
+        await deleteImage(event.poster.publicId);
+      } catch (error) {
+        console.error(
+          "Failed to delete event poster from Cloudinary:",
+          error.message,
+        );
+      }
     }
 
     res.status(200).json({
