@@ -18,7 +18,7 @@ const authMiddleware = async (req, res, next) => {
 
     const admin = await Admin.findById(decoded.adminId).select("-password");
 
-    if (!admin || !admin.isActive) {
+    if (!admin || !admin.isActive || decoded.tokenVersion !== admin.tokenVersion) {
       const error = new Error("Admin account not found or inactive.");
       error.statusCode = 401;
       throw error;
