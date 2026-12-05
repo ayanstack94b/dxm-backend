@@ -38,6 +38,30 @@ const saveBandsToDirectory = async (bands, session) => {
 const getEventBands = (eventData) =>
   eventData.type === "gig" ? eventData.lineup || [] : eventData.bands || [];
 
+
+const enforceFeaturedGigLimit = async (session, currentEventId = null) => {
+  const filter = {
+    type: "gig",
+    isFeatured: true,
+  };
+
+  if (currentEventId) {
+    filter._id = { $ne: currentEventId };
+  }
+
+  const featuredCount = await Event.countDocuments(filter).session(session);
+
+  if (featuredCount >= 3) {
+    const error = new Error(
+      "You can only feature 3 gigs at a time. Please remove one of the previously featured gigs.",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+};
+
+
+
 // Validate nested fields in event payloads
 const validateNestedEventFields = (data) => {
   const nestedObjectFields = {
@@ -120,6 +144,7 @@ const validateEventCreateData = (eventData) => {
     "timezone",
     "ticketing",
     "status",
+    "isFeatured",
   ];
 
   const typeSpecificFields =
@@ -151,8 +176,15 @@ const validateEventUpdateData = (updateData, eventType) => {
     error.statusCode = 400;
     throw error;
   }
-
-  const sharedFields = ["title", "description", "poster", "timezone", "ticketing", "status"];
+  const sharedFields = [
+    "title",
+    "description",
+    "poster",
+    "timezone",
+    "ticketing",
+    "status",
+    "isFeatured",
+  ];
 
   const typeSpecificFields =
     eventType === "gig" ? ["startDateTime", "endDateTime", "venue", "lineup"] : ["bands", "stops"];
@@ -178,9 +210,13 @@ export const createEvent = async (eventData) => {
     let createdEvent;
 
     await session.withTransaction(async () => {
-      validateEventCreateData(eventData);
+   validateEventCreateData(eventData);
 
-      const event = new Event(eventData);
+   if (eventData.type === "gig" && eventData.isFeatured === true) {
+     await enforceFeaturedGigLimit(session);
+   }
+
+   const event = new Event(eventData);
 
       await event.save({ session });
 
@@ -226,6 +262,10 @@ export const updateEvent = async (eventId, updateData) => {
 
       validateEventUpdateData(updateData, event.type);
 
+      if (event.type === "gig" && updateData.isFeatured === true && !event.isFeatured) {
+        await enforceFeaturedGigLimit(session, event._id);
+      }
+
       if (updateData.poster && updateData.poster.publicId !== event.poster.publicId) {
         oldPosterPublicId = event.poster.publicId;
         newPosterPublicId = updateData.poster.publicId;
@@ -245,21 +285,15 @@ export const updateEvent = async (eventId, updateData) => {
       updatedEvent = event;
     });
 
-
     if (oldPosterPublicId && newPosterPublicId) {
       try {
         await deleteImage(oldPosterPublicId);
       } catch (error) {
-        console.error(
-          "Failed to delete old event poster from Cloudinary:",
-          error.message,
-        );
+        console.error("Failed to delete old event poster from Cloudinary:", error.message);
       }
     }
 
     return updatedEvent;
-
-
   } finally {
     await session.endSession();
   }

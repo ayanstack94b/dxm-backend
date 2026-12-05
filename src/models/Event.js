@@ -255,6 +255,11 @@ const eventSchema = new Schema(
       enum: ["draft", "published", "archived"],
       default: "draft",
     },
+
+    isFeatured: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
