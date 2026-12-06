@@ -171,11 +171,21 @@ const validateEventCreateData = (eventData) => {
 
 // Validate fields allowed for event updates
 const validateEventUpdateData = (updateData, eventType) => {
+  // Validate update payload
   if (!updateData || typeof updateData !== "object" || Array.isArray(updateData)) {
     const error = new Error("Invalid event update data.");
     error.statusCode = 400;
     throw error;
   }
+
+  // Reject empty update requests
+  if (Object.keys(updateData).length === 0) {
+    const error = new Error("At least one field is required to update an event.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // Fields shared by gigs and tours
   const sharedFields = [
     "title",
     "description",
@@ -186,11 +196,13 @@ const validateEventUpdateData = (updateData, eventType) => {
     "isFeatured",
   ];
 
+  // Fields specific to each event type
   const typeSpecificFields =
     eventType === "gig" ? ["startDateTime", "endDateTime", "venue", "lineup"] : ["bands", "stops"];
 
   const allowedFields = new Set([...sharedFields, ...typeSpecificFields]);
 
+  // Reject unsupported fields
   const invalidFields = Object.keys(updateData).filter((field) => !allowedFields.has(field));
 
   if (invalidFields.length > 0) {
@@ -199,8 +211,26 @@ const validateEventUpdateData = (updateData, eventType) => {
     throw error;
   }
 
+  // Require both poster fields when updating a poster
+  if (updateData.poster !== undefined) {
+    const { url, publicId } = updateData.poster || {};
+
+    if (
+      typeof url !== "string" ||
+      !url.trim() ||
+      typeof publicId !== "string" ||
+      !publicId.trim()
+    ) {
+      const error = new Error("Both poster URL and public ID are required when updating a poster.");
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  // Validate nested objects and arrays
   validateNestedEventFields(updateData);
 };
+
 
 // Create a Gig or Tour
 export const createEvent = async (eventData) => {
@@ -271,7 +301,27 @@ export const updateEvent = async (eventId, updateData) => {
         newPosterPublicId = updateData.poster.publicId;
       }
 
-      event.set(updateData);
+      // Merge nested objects to preserve existing fields
+      const mergedUpdateData = { ...updateData };
+
+      const nestedFields = ["venue", "ticketing"];
+
+      for (const field of nestedFields) {
+        if (updateData[field] !== undefined) {
+          const existingValue = event.get(field);
+
+          const existingObject = existingValue?.toObject
+            ? existingValue.toObject()
+            : existingValue || {};
+
+          mergedUpdateData[field] = {
+            ...existingObject,
+            ...updateData[field],
+          };
+        }
+      }
+
+      event.set(mergedUpdateData);
 
       await event.save({ session });
 

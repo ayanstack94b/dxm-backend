@@ -19,6 +19,28 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
+  // Multer upload errors
+  if (err.name === "MulterError") {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({
+        success: false,
+        message: "Image size must not exceed 5 MB.",
+      });
+    }
+
+    if (err.code === "LIMIT_FILE_COUNT") {
+      return res.status(400).json({
+        success: false,
+        message: "Only one image can be uploaded at a time.",
+      });
+    }
+
+    return res.status(400).json({
+      success: false,
+      message: "Image upload failed. Please check the selected file.",
+    });
+  }
+
   const statusCode =
     Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode < 600
       ? err.statusCode
