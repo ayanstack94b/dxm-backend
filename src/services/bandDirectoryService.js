@@ -24,6 +24,12 @@ const validateBandUpdateData = (updateData) => {
     throw error;
   }
 
+  if (Object.keys(updateData).length === 0) {
+    const error = new Error("At least one field must be provided for update.");
+    error.statusCode = 400;
+    throw error;
+  }
+
   if ("logo" in updateData && updateData.logo !== null) {
     const logo = updateData.logo;
 
@@ -41,6 +47,17 @@ const validateBandUpdateData = (updateData) => {
 
     if (invalidLogoFields.length > 0) {
       const error = new Error(`Invalid fields in logo: ${invalidLogoFields.join(", ")}`);
+      error.statusCode = 400;
+      throw error;
+    }
+
+    if (
+      typeof logo.url !== "string" ||
+      !logo.url.trim() ||
+      typeof logo.publicId !== "string" ||
+      !logo.publicId.trim()
+    ) {
+      const error = new Error("Logo must contain both a valid URL and public ID.");
       error.statusCode = 400;
       throw error;
     }
@@ -90,7 +107,6 @@ export const updateBand = async (bandId, updateData) => {
   validateBandUpdateData(updateData);
 
   const allowedFields = ["name", "linkUrl", "logo"];
-
   const updates = {};
 
   for (const field of allowedFields) {

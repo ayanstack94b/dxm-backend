@@ -185,8 +185,6 @@ export const changeAdminEmail = async (adminId, currentPassword, newEmail) => {
   };
 };
 
-
-
 export const verifyAdminEmail = async (token) => {
   if (typeof token !== "string" || !token.trim()) {
     const error = new Error("A valid email verification token is required.");
@@ -234,9 +232,6 @@ export const verifyAdminEmail = async (token) => {
   };
 };
 
-
-
-
 export const createPasswordResetToken = async (email) => {
   if (typeof email !== "string" || !email.trim()) {
     const error = new Error("Email is required.");
@@ -264,9 +259,6 @@ export const createPasswordResetToken = async (email) => {
 
   return resetToken;
 };
-
-
-
 
 export const requestPasswordReset = async (email) => {
   const resetToken = await createPasswordResetToken(email);
@@ -299,8 +291,6 @@ export const requestPasswordReset = async (email) => {
     throw error;
   }
 };
-
-
 
 export const resetAdminPassword = async (token, newPassword) => {
   if (

@@ -24,11 +24,15 @@ const authMiddleware = async (req, res, next) => {
       algorithms: ["HS256"],
     });
 
-    if (typeof decoded.adminId !== "string" || decoded.tokenVersion === undefined) {
-      const error = new Error("Invalid authentication token.");
-      error.statusCode = 401;
-      throw error;
-    }
+    if (
+      typeof decoded.adminId !== "string" ||
+      !Number.isInteger(decoded.tokenVersion) ||
+      decoded.tokenVersion < 0
+    ) {
+    const error = new Error("Invalid authentication token.");
+    error.statusCode = 401;
+    throw error;
+  }
 
     const admin = await Admin.findById(decoded.adminId).select("-password");
 

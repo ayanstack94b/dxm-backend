@@ -9,6 +9,10 @@ const logoSchema = new Schema(
       type: String,
       required: true,
       trim: true,
+      validate: {
+        validator: (value) => /^https?:\/\/\S+$/i.test(value),
+        message: "Logo URL must be a valid HTTP or HTTPS URL.",
+      },
     },
     publicId: {
       type: String,

@@ -123,14 +123,26 @@ const bandApplicationSchema = new mongoose.Schema(
       },
     },
 
-    logo: {
-      url: {
-        type: String,
-        default: "",
-      },
-      publicId: {
-        type: String,
-        default: "",
+    logoLink: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+      default: "",
+      validate: {
+        validator(value) {
+          if (!value) {
+            return true;
+          }
+
+          try {
+            const url = new URL(value);
+
+            return url.protocol === "https:" && url.hostname === "drive.google.com";
+          } catch {
+            return false;
+          }
+        },
+        message: "Please provide a valid Google Drive link.",
       },
     },
 
@@ -192,6 +204,7 @@ const bandApplicationSchema = new mongoose.Schema(
 
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
       default: null,
     },
 
@@ -211,9 +224,6 @@ const bandApplicationSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
-
-
-
 
 const BandApplication =
   mongoose.models.BandApplication || mongoose.model("BandApplication", bandApplicationSchema);

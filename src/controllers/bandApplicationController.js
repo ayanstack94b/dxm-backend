@@ -37,7 +37,11 @@ export const getApplications = async (req, res, next) => {
 // Update application review status (Admin)
 export const updateApplicationStatus = async (req, res, next) => {
   try {
-    const application = await updateApplicationStatusService(req.params.applicationId, req.body);
+    const application = await updateApplicationStatusService(
+      req.params.applicationId,
+      req.body,
+      req.admin._id,
+    );
 
     res.status(200).json({
       success: true,

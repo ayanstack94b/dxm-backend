@@ -11,6 +11,7 @@ const allowedFields = [
   "instagramUrl",
   "epkLink",
   "musicLink",
+  "logoLink",
   "introduction",
   "touringExperience",
   "preferredRegions",
@@ -167,21 +168,14 @@ if (search?.trim()) {
   };
 };
 // Update an application's review status
-export const updateApplicationStatus = async (
-  applicationId,
-  updateData,
-) => {
+export const updateApplicationStatus = async (applicationId, updateData, adminId) => {
   if (!mongoose.isValidObjectId(applicationId)) {
     const error = new Error("Invalid application ID.");
     error.statusCode = 400;
     throw error;
   }
 
-  if (
-    !updateData ||
-    typeof updateData !== "object" ||
-    Array.isArray(updateData)
-  ) {
+  if (!updateData || typeof updateData !== "object" || Array.isArray(updateData)) {
     const error = new Error("Invalid update data.");
     error.statusCode = 400;
     throw error;
@@ -194,37 +188,26 @@ export const updateApplicationStatus = async (
   );
 
   if (invalidFields.length > 0) {
-    const error = new Error(
-      `These fields cannot be updated: ${invalidFields.join(", ")}`,
-    );
+    const error = new Error(`These fields cannot be updated: ${invalidFields.join(", ")}`);
     error.statusCode = 400;
     throw error;
   }
 
   const { status, rejectionReason } = updateData;
 
-  const validStatuses = [
-    "new",
-    "reviewing",
-    "contacted",
-    "accepted",
-    "rejected",
-  ];
+  const validStatuses = ["new", "reviewing", "contacted", "accepted", "rejected"];
 
-if (typeof status !== "string" || !validStatuses.includes(status)) {
-  const error = new Error("Invalid application status.");
-  error.statusCode = 400;
-  throw error;
-}
+  if (typeof status !== "string" || !validStatuses.includes(status)) {
+    const error = new Error("Invalid application status.");
+    error.statusCode = 400;
+    throw error;
+  }
 
   if (
     rejectionReason !== undefined &&
-    (typeof rejectionReason !== "string" ||
-      rejectionReason.length > 500)
+    (typeof rejectionReason !== "string" || rejectionReason.length > 500)
   ) {
-    const error = new Error(
-      "Rejection reason must be a string of up to 500 characters.",
-    );
+    const error = new Error("Rejection reason must be a string of up to 500 characters.");
     error.statusCode = 400;
     throw error;
   }
@@ -232,16 +215,16 @@ if (typeof status !== "string" || !validStatuses.includes(status)) {
   const update = {
     $set: {
       status,
-      rejectionReason:
-        status === "rejected" ? rejectionReason?.trim() || "" : "",
+      reviewedBy: adminId,
+      reviewedAt: new Date(),
+      rejectionReason: status === "rejected" ? rejectionReason?.trim() || "" : "",
     },
   };
 
-  const application = await BandApplication.findByIdAndUpdate(
-    applicationId,
-    update,
-    { returnDocument: "after", runValidators: true },
-  ).lean();
+  const application = await BandApplication.findByIdAndUpdate(applicationId, update, {
+    returnDocument: "after",
+    runValidators: true,
+  }).lean();
 
   if (!application) {
     const error = new Error("Application not found.");

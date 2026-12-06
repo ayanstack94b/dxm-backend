@@ -5,6 +5,26 @@ import { deleteImage } from "./cloudinaryService.js";
 
 const normalizeBandName = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
+const generateUniqueSlug = async (title, session) => {
+  const baseSlug =
+    title
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "event";
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (await Event.exists({ slug }).session(session)) {
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+
+  return slug;
+};
+
+
 // Save new bands without overwriting existing directory entries
 const saveBandsToDirectory = async (bands, session) => {
   const uniqueBands = new Map();
@@ -138,7 +158,6 @@ const validateEventCreateData = (eventData) => {
   const sharedFields = [
     "type",
     "title",
-    "slug",
     "description",
     "poster",
     "timezone",
@@ -246,7 +265,12 @@ export const createEvent = async (eventData) => {
      await enforceFeaturedGigLimit(session);
    }
 
-   const event = new Event(eventData);
+  const slug = await generateUniqueSlug(eventData.title, session);
+
+  const event = new Event({
+    ...eventData,
+    slug,
+  });
 
       await event.save({ session });
 
