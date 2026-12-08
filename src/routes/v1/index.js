@@ -5,6 +5,9 @@ import bandDirectoryRoutes from "./bandDirectoryRoutes.js";
 import adminEventRoutes from "./adminEventRoutes.js";
 import bandApplicationRoutes from "./bandApplicationRoutes.js";
 import authRoutes from "./authRoutes.js";
+import dashboardRoutes from "./dashboardRoutes.js";
+
+
 
 const router = express.Router();
 
@@ -30,4 +33,8 @@ router.use("/bands", bandDirectoryRoutes);
 
 // Public band application submissions
 router.use("/applications", bandApplicationRoutes);
+
+// Admin dashboard
+router.use("/dashboard", dashboardRoutes);
+
 export default router;
