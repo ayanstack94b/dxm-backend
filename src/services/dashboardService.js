@@ -18,7 +18,15 @@ export const getDashboardOverview = async () => {
   const upcomingGigsFilter = {
     type: "gig",
     status: "published",
-    startDateTime: { $gt: now },
+    $or: [
+      {
+        startDateTime: { $gt: now },
+      },
+      {
+        startDateTime: null,
+        eventDate: { $gte: today },
+      },
+    ],
   };
 
   // Upcoming published tours
@@ -53,9 +61,7 @@ export const getDashboardOverview = async () => {
 
     // Fetch upcoming gigs
     Event.find(upcomingGigsFilter)
-      .sort({ startDateTime: 1 })
-      .limit(10)
-      .select("title slug type poster startDateTime timezone venue isFeatured")
+      .select("title slug type poster eventDate startDateTime timezone venue isFeatured")
       .lean(),
 
     // Fetch upcoming tours
@@ -91,7 +97,9 @@ const formattedTours = upcomingTours.map((tour) => ({
   const upcomingEvents = [
     ...upcomingGigs.map((gig) => ({
       ...gig,
-      upcomingDate: gig.startDateTime,
+      upcomingDate: gig.startDateTime
+        ? gig.startDateTime
+        : new Date(`${gig.eventDate}T00:00:00+05:30`),
     })),
     ...formattedTours.map((tour) => ({
       ...tour,

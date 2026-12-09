@@ -25,11 +25,16 @@ const generateUniqueSlug = async (title, session) => {
 };
 
 
-// Save new bands without overwriting existing directory entries
+// Save bands with valid links without overwriting existing directory entries
 const saveBandsToDirectory = async (bands, session) => {
   const uniqueBands = new Map();
 
   for (const band of bands) {
+    // Band Directory requires a link, so skip incomplete entries
+    if (!band.bandName?.trim() || !band.linkUrl?.trim()) {
+      continue;
+    }
+
     const normalizedName = normalizeBandName(band.bandName);
 
     if (!uniqueBands.has(normalizedName)) {
@@ -168,7 +173,7 @@ const validateEventCreateData = (eventData) => {
 
   const typeSpecificFields =
     eventData.type === "gig"
-      ? ["startDateTime", "endDateTime", "venue", "lineup"]
+      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup"]
       : eventData.type === "tour"
         ? ["bands", "stops"]
         : [];
@@ -217,7 +222,9 @@ const validateEventUpdateData = (updateData, eventType) => {
 
   // Fields specific to each event type
   const typeSpecificFields =
-    eventType === "gig" ? ["startDateTime", "endDateTime", "venue", "lineup"] : ["bands", "stops"];
+    eventType === "gig"
+      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup"]
+      : ["bands", "stops"];
 
   const allowedFields = new Set([...sharedFields, ...typeSpecificFields]);
 
@@ -309,10 +316,7 @@ export const updateEvent = async (eventId, updateData) => {
         throw error;
       }
 
-      // Remember bands already present before updating
-      const existingBandNames = new Set(
-        getEventBands(event).map((band) => normalizeBandName(band.bandName)),
-      );
+      
 
       validateEventUpdateData(updateData, event.type);
 
@@ -320,8 +324,8 @@ export const updateEvent = async (eventId, updateData) => {
         await enforceFeaturedGigLimit(session, event._id);
       }
 
-      if (updateData.poster && updateData.poster.publicId !== event.poster.publicId) {
-        oldPosterPublicId = event.poster.publicId;
+      if (updateData.poster && updateData.poster.publicId !== event.poster?.publicId) {
+        oldPosterPublicId = event.poster?.publicId || null;
         newPosterPublicId = updateData.poster.publicId;
       }
 
@@ -349,12 +353,9 @@ export const updateEvent = async (eventId, updateData) => {
 
       await event.save({ session });
 
-      // Only save newly added bands
-      const newlyAddedBands = getEventBands(event).filter(
-        (band) => !existingBandNames.has(normalizeBandName(band.bandName)),
-      );
-
-      await saveBandsToDirectory(newlyAddedBands, session);
+      // Save all bands with valid links.
+      // Existing directory entries remain unchanged because of $setOnInsert.
+      await saveBandsToDirectory(getEventBands(event), session);
 
       updatedEvent = event;
     });

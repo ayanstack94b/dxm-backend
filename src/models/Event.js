@@ -2,17 +2,29 @@ import mongoose from "mongoose";
 
 const { Schema, model, models } = mongoose;
 
+// Validate YYYY-MM-DD dates
+const isValidDateOnly = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+};
+
 // Reusable image structure for Cloudinary
 const imageSchema = new Schema(
   {
     url: {
       type: String,
-      required: true,
       trim: true,
     },
     publicId: {
       type: String,
-      required: true,
       trim: true,
     },
   },
@@ -29,10 +41,9 @@ const bandSchema = new Schema(
     },
     linkUrl: {
       type: String,
-      required: true,
       trim: true,
       validate: {
-        validator: (value) => /^https?:\/\/\S+$/i.test(value),
+        validator: (value) => !value || /^https?:\/\/\S+$/i.test(value),
         message: "Band link must be a valid HTTP or HTTPS URL.",
       },
     },
@@ -45,16 +56,10 @@ const venueSchema = new Schema(
   {
     name: {
       type: String,
-      required: function () {
-        return this.parent().type === "gig";
-      },
       trim: true,
     },
     city: {
       type: String,
-      required: function () {
-        return this.parent().type === "gig";
-      },
       trim: true,
     },
     address: {
@@ -65,28 +70,11 @@ const venueSchema = new Schema(
   { _id: false },
 );
 
-
-const isValidDateOnly = (value) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  );
-};
-
-
-
 // Individual tour stop
 const tourStopSchema = new Schema(
   {
     city: {
       type: String,
-      required: true,
       trim: true,
     },
     eventName: {
@@ -94,13 +82,11 @@ const tourStopSchema = new Schema(
       trim: true,
       default: "",
     },
-
     date: {
       type: String,
-      required: true,
       trim: true,
       validate: {
-        validator: isValidDateOnly,
+        validator: (value) => !value || isValidDateOnly(value),
         message: "Tour stop date must be a valid date in YYYY-MM-DD format.",
       },
     },
@@ -164,15 +150,21 @@ const eventSchema = new Schema(
 
     poster: {
       type: imageSchema,
-      required: true,
+      default: undefined,
     },
 
     // Gig-specific fields
+    eventDate: {
+      type: String,
+      trim: true,
+      validate: {
+        validator: (value) => !value || isValidDateOnly(value),
+        message: "Event date must be a valid date in YYYY-MM-DD format.",
+      },
+    },
+
     startDateTime: {
       type: Date,
-      required: function () {
-        return this.type === "gig";
-      },
     },
 
     endDateTime: {
@@ -205,43 +197,23 @@ const eventSchema = new Schema(
 
     venue: {
       type: venueSchema,
-      required: function () {
-        return this.type === "gig";
-      },
+      default: undefined,
     },
 
     lineup: {
       type: [bandSchema],
       default: [],
-      validate: {
-        validator: function (bands) {
-          return this.type !== "gig" || bands.length > 0;
-        },
-        message: "A gig must have at least one band in its lineup.",
-      },
     },
 
     // Tour-specific fields
     bands: {
       type: [bandSchema],
       default: [],
-      validate: {
-        validator: function (bands) {
-          return this.type !== "tour" || bands.length > 0;
-        },
-        message: "A tour must have at least one participating band.",
-      },
     },
 
     stops: {
       type: [tourStopSchema],
       default: [],
-      validate: {
-        validator: function (stops) {
-          return this.type !== "tour" || stops.length > 0;
-        },
-        message: "A tour must have at least one stop.",
-      },
     },
 
     // Shared ticketing and status
@@ -269,20 +241,18 @@ const eventSchema = new Schema(
 // Prevent gig and tour documents from containing each other's fields
 eventSchema.pre("validate", function () {
   if (this.type === "gig") {
-    if (this.bands.length > 0 || this.stops.length > 0) {
-      this.invalidate(
-        "type",
-        "A gig cannot contain tour-specific fields (bands or stops).",
-      );
+    if (this.bands?.length > 0 || this.stops?.length > 0) {
+      this.invalidate("type", "A gig cannot contain tour-specific fields (bands or stops).");
     }
   }
 
   if (this.type === "tour") {
     if (
+      this.eventDate ||
       this.startDateTime ||
       this.endDateTime ||
       this.venue ||
-      this.lineup.length > 0
+      this.lineup?.length > 0
     ) {
       this.invalidate(
         "type",
@@ -292,9 +262,9 @@ eventSchema.pre("validate", function () {
   }
 });
 
-
 // Indexes
 eventSchema.index({ type: 1, status: 1, startDateTime: 1 });
+eventSchema.index({ type: 1, status: 1, eventDate: 1 });
 eventSchema.index({ status: 1, createdAt: -1 });
 
 const Event = models.Event || model("Event", eventSchema);
