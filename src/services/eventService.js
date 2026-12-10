@@ -24,13 +24,12 @@ const generateUniqueSlug = async (title, session) => {
   return slug;
 };
 
-
 // Save bands with valid links without overwriting existing directory entries
 const saveBandsToDirectory = async (bands, session) => {
   const uniqueBands = new Map();
 
   for (const band of bands) {
-    // Band Directory requires a link, so skip incomplete entries
+    // Band Directory requires a link
     if (!band.bandName?.trim() || !band.linkUrl?.trim()) {
       continue;
     }
@@ -60,9 +59,24 @@ const saveBandsToDirectory = async (bands, session) => {
 };
 
 // Get bands according to event type
-const getEventBands = (eventData) =>
-  eventData.type === "gig" ? eventData.lineup || [] : eventData.bands || [];
+const getEventBands = (eventData) => {
+  if (eventData.type === "tour") {
+    return eventData.bands || [];
+  }
 
+  // Prefer the new program structure when available
+  if (eventData.program?.length > 0) {
+    return eventData.program
+      .filter((entry) => entry.type === "band")
+      .map((entry) => ({
+        bandName: entry.name,
+        linkUrl: entry.linkUrl,
+      }));
+  }
+
+  // Temporary fallback for legacy gig records
+  return eventData.lineup || [];
+};
 
 const enforceFeaturedGigLimit = async (session, currentEventId = null) => {
   const filter = {
@@ -80,12 +94,11 @@ const enforceFeaturedGigLimit = async (session, currentEventId = null) => {
     const error = new Error(
       "You can only feature 3 gigs at a time. Please remove one of the previously featured gigs.",
     );
+
     error.statusCode = 400;
     throw error;
   }
 };
-
-
 
 // Validate nested fields in event payloads
 const validateNestedEventFields = (data) => {
@@ -99,6 +112,7 @@ const validateNestedEventFields = (data) => {
     lineup: ["bandName", "linkUrl"],
     bands: ["bandName", "linkUrl"],
     stops: ["city", "eventName", "date", "ticketing"],
+    program: ["type", "name", "linkUrl", "description", "startTime", "endTime"],
   };
 
   // Validate nested objects
@@ -108,6 +122,7 @@ const validateNestedEventFields = (data) => {
 
       if (!value || typeof value !== "object" || Array.isArray(value)) {
         const error = new Error(`${field} must be a valid object.`);
+
         error.statusCode = 400;
         throw error;
       }
@@ -116,6 +131,7 @@ const validateNestedEventFields = (data) => {
 
       if (invalidKeys.length > 0) {
         const error = new Error(`Invalid fields in ${field}: ${invalidKeys.join(", ")}`);
+
         error.statusCode = 400;
         throw error;
       }
@@ -129,6 +145,7 @@ const validateNestedEventFields = (data) => {
 
       if (!Array.isArray(value)) {
         const error = new Error(`${field} must be an array.`);
+
         error.statusCode = 400;
         throw error;
       }
@@ -136,6 +153,7 @@ const validateNestedEventFields = (data) => {
       for (const item of value) {
         if (!item || typeof item !== "object" || Array.isArray(item)) {
           const error = new Error(`Each item in ${field} must be a valid object.`);
+
           error.statusCode = 400;
           throw error;
         }
@@ -144,6 +162,7 @@ const validateNestedEventFields = (data) => {
 
         if (invalidKeys.length > 0) {
           const error = new Error(`Invalid fields in ${field}: ${invalidKeys.join(", ")}`);
+
           error.statusCode = 400;
           throw error;
         }
@@ -156,6 +175,7 @@ const validateNestedEventFields = (data) => {
 const validateEventCreateData = (eventData) => {
   if (!eventData || typeof eventData !== "object" || Array.isArray(eventData)) {
     const error = new Error("Invalid event creation data.");
+
     error.statusCode = 400;
     throw error;
   }
@@ -174,7 +194,7 @@ const validateEventCreateData = (eventData) => {
 
   const typeSpecificFields =
     eventData.type === "gig"
-      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup"]
+      ? ["eventDate", "startDateTime", "endDateTime", "venue", "program", "lineup"]
       : eventData.type === "tour"
         ? ["bands", "stops"]
         : [];
@@ -187,6 +207,7 @@ const validateEventCreateData = (eventData) => {
     const error = new Error(
       `These fields are not allowed for this event type: ${invalidFields.join(", ")}`,
     );
+
     error.statusCode = 400;
     throw error;
   }
@@ -196,9 +217,9 @@ const validateEventCreateData = (eventData) => {
 
 // Validate fields allowed for event updates
 const validateEventUpdateData = (updateData, eventType) => {
-  // Validate update payload
   if (!updateData || typeof updateData !== "object" || Array.isArray(updateData)) {
     const error = new Error("Invalid event update data.");
+
     error.statusCode = 400;
     throw error;
   }
@@ -206,11 +227,11 @@ const validateEventUpdateData = (updateData, eventType) => {
   // Reject empty update requests
   if (Object.keys(updateData).length === 0) {
     const error = new Error("At least one field is required to update an event.");
+
     error.statusCode = 400;
     throw error;
   }
 
-  // Fields shared by gigs and tours
   const sharedFields = [
     "title",
     "description",
@@ -222,10 +243,9 @@ const validateEventUpdateData = (updateData, eventType) => {
     "isFree",
   ];
 
-  // Fields specific to each event type
   const typeSpecificFields =
     eventType === "gig"
-      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup", "isFree"]
+      ? ["eventDate", "startDateTime", "endDateTime", "venue", "program", "lineup"]
       : ["bands", "stops"];
 
   const allowedFields = new Set([...sharedFields, ...typeSpecificFields]);
@@ -235,6 +255,7 @@ const validateEventUpdateData = (updateData, eventType) => {
 
   if (invalidFields.length > 0) {
     const error = new Error(`These fields cannot be updated: ${invalidFields.join(", ")}`);
+
     error.statusCode = 400;
     throw error;
   }
@@ -250,6 +271,7 @@ const validateEventUpdateData = (updateData, eventType) => {
       !publicId.trim()
     ) {
       const error = new Error("Both poster URL and public ID are required when updating a poster.");
+
       error.statusCode = 400;
       throw error;
     }
@@ -259,7 +281,6 @@ const validateEventUpdateData = (updateData, eventType) => {
   validateNestedEventFields(updateData);
 };
 
-
 // Create a Gig or Tour
 export const createEvent = async (eventData) => {
   const session = await mongoose.startSession();
@@ -268,25 +289,27 @@ export const createEvent = async (eventData) => {
     let createdEvent;
 
     await session.withTransaction(async () => {
-  validateEventCreateData(eventData);
+      validateEventCreateData(eventData);
 
-  if (eventData.isFeatured === true) {
-    if (!eventData.poster?.url?.trim() || !eventData.poster?.publicId?.trim()) {
-      const error = new Error("A valid poster is required for featured events.");
-      error.statusCode = 400;
-      throw error;
-    }
-  }
+      if (eventData.isFeatured === true) {
+        if (!eventData.poster?.url?.trim() || !eventData.poster?.publicId?.trim()) {
+          const error = new Error("A valid poster is required for featured events.");
 
-  if (eventData.type === "gig" && eventData.isFeatured === true) {
-    await enforceFeaturedGigLimit(session);
-  }
-  const slug = await generateUniqueSlug(eventData.title, session);
+          error.statusCode = 400;
+          throw error;
+        }
+      }
 
-  const event = new Event({
-    ...eventData,
-    slug,
-  });
+      if (eventData.type === "gig" && eventData.isFeatured === true) {
+        await enforceFeaturedGigLimit(session);
+      }
+
+      const slug = await generateUniqueSlug(eventData.title, session);
+
+      const event = new Event({
+        ...eventData,
+        slug,
+      });
 
       await event.save({ session });
 
@@ -315,17 +338,17 @@ export const updateEvent = async (eventId, updateData) => {
 
       if (!event) {
         const error = new Error("Event not found");
+
         error.statusCode = 404;
         throw error;
       }
 
       if (updateData.type && updateData.type !== event.type) {
         const error = new Error("Event type cannot be changed after creation.");
+
         error.statusCode = 400;
         throw error;
       }
-
-      
 
       validateEventUpdateData(updateData, event.type);
 
@@ -335,6 +358,7 @@ export const updateEvent = async (eventId, updateData) => {
 
       if (updateData.poster && updateData.poster.publicId !== event.poster?.publicId) {
         oldPosterPublicId = event.poster?.publicId || null;
+
         newPosterPublicId = updateData.poster.publicId;
       }
 
@@ -362,13 +386,14 @@ export const updateEvent = async (eventId, updateData) => {
 
       await event.save({ session });
 
-      // Save all bands with valid links.
-      // Existing directory entries remain unchanged because of $setOnInsert.
+      // Save bands from the new program or legacy lineup.
+      // Tour bands continue using their existing structure.
       await saveBandsToDirectory(getEventBands(event), session);
 
       updatedEvent = event;
     });
 
+    // Delete old poster only after successful transaction
     if (oldPosterPublicId && newPosterPublicId) {
       try {
         await deleteImage(oldPosterPublicId);

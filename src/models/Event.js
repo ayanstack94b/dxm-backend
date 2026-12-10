@@ -16,6 +16,11 @@ const isValidDateOnly = (value) => {
   );
 };
 
+// Validate 12-hour time format
+const isValidTime = (value) => {
+  return !value || /^(0[1-9]|1[0-2]):[0-5]\d (AM|PM)$/.test(value);
+};
+
 // Reusable image structure for Cloudinary
 const imageSchema = new Schema(
   {
@@ -51,6 +56,63 @@ const bandSchema = new Schema(
   { _id: false },
 );
 
+// Flexible gig program entry
+const programSchema = new Schema(
+  {
+    type: {
+      type: String,
+      required: true,
+      enum: ["band", "activity"],
+    },
+
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    // Optional external link for any program entry
+    linkUrl: {
+      type: String,
+      trim: true,
+      default: "",
+      validate: {
+        validator: (value) => !value || /^https?:\/\/\S+$/i.test(value),
+        message: "Program link must be a valid HTTP or HTTPS URL.",
+      },
+    },
+
+    // Individual band or activity description
+    description: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    // Optional 12-hour time format: HH:MM AM/PM
+    startTime: {
+      type: String,
+      trim: true,
+      default: "",
+      validate: {
+        validator: isValidTime,
+        message: "Start time must follow HH:MM AM/PM format.",
+      },
+    },
+
+    endTime: {
+      type: String,
+      trim: true,
+      default: "",
+      validate: {
+        validator: isValidTime,
+        message: "End time must follow HH:MM AM/PM format.",
+      },
+    },
+  },
+  { _id: false },
+);
+
 // Venue information for a gig
 const venueSchema = new Schema(
   {
@@ -70,8 +132,6 @@ const venueSchema = new Schema(
   { _id: false },
 );
 
-
-
 // External ticketing information
 const ticketingSchema = new Schema(
   {
@@ -79,6 +139,7 @@ const ticketingSchema = new Schema(
       type: String,
       enum: ["BookMyShow", "SkillBox", "Paytm Insider", "Band Adda", "Sort My Scene", "Other"],
     },
+
     customPlatformName: {
       type: String,
       trim: true,
@@ -86,6 +147,7 @@ const ticketingSchema = new Schema(
         return this.platform === "Other";
       },
     },
+
     url: {
       type: String,
       trim: true,
@@ -98,7 +160,6 @@ const ticketingSchema = new Schema(
   { _id: false },
 );
 
-
 // Individual tour stop
 const tourStopSchema = new Schema(
   {
@@ -106,11 +167,13 @@ const tourStopSchema = new Schema(
       type: String,
       trim: true,
     },
+
     eventName: {
       type: String,
       trim: true,
       default: "",
     },
+
     date: {
       type: String,
       trim: true,
@@ -119,6 +182,7 @@ const tourStopSchema = new Schema(
         message: "Tour stop date must be a valid date in YYYY-MM-DD format.",
       },
     },
+
     ticketing: {
       type: ticketingSchema,
       default: undefined,
@@ -127,8 +191,7 @@ const tourStopSchema = new Schema(
   { _id: false },
 );
 
-
-
+// Main Event Schema
 const eventSchema = new Schema(
   {
     type: {
@@ -151,6 +214,7 @@ const eventSchema = new Schema(
       trim: true,
     },
 
+    // Overall event description
     description: {
       type: String,
       trim: true,
@@ -194,7 +258,9 @@ const eventSchema = new Schema(
       validate: {
         validator: (value) => {
           try {
-            Intl.DateTimeFormat(undefined, { timeZone: value });
+            Intl.DateTimeFormat(undefined, {
+              timeZone: value,
+            });
             return true;
           } catch {
             return false;
@@ -209,6 +275,14 @@ const eventSchema = new Schema(
       default: undefined,
     },
 
+    // New flexible gig program
+    program: {
+      type: [programSchema],
+      default: [],
+    },
+
+    // LEGACY: Retained temporarily for existing gig records.
+    // Remove after migrating existing lineup data to program.
     lineup: {
       type: [bandSchema],
       default: [],
@@ -241,6 +315,7 @@ const eventSchema = new Schema(
       type: Boolean,
       default: false,
     },
+
     isFree: {
       type: Boolean,
       default: false,
@@ -251,10 +326,7 @@ const eventSchema = new Schema(
   },
 );
 
-
-
-
-// Prevent gig and tour documents from containing each other's fields
+// Validate event-specific fields
 eventSchema.pre("validate", function () {
   if (this.type === "gig") {
     if (this.bands?.length > 0 || this.stops?.length > 0) {
@@ -262,32 +334,46 @@ eventSchema.pre("validate", function () {
     }
   }
 
-    if (this.isFeatured) {
-      if (!this.poster?.url?.trim() || !this.poster?.publicId?.trim()) {
-        this.invalidate("poster", "A valid poster is required for featured events.");
-      }
-    }
-
   if (this.type === "tour") {
     if (
       this.eventDate ||
       this.startDateTime ||
       this.endDateTime ||
       this.venue ||
-      this.lineup?.length > 0
+      this.lineup?.length > 0 ||
+      this.program?.length > 0
     ) {
       this.invalidate(
         "type",
-        "A tour cannot contain gig-specific fields (dates, venue or lineup).",
+        "A tour cannot contain gig-specific fields (dates, venue, lineup or program).",
       );
+    }
+  }
+
+  if (this.isFeatured) {
+    if (!this.poster?.url?.trim() || !this.poster?.publicId?.trim()) {
+      this.invalidate("poster", "A valid poster is required for featured events.");
     }
   }
 });
 
 // Indexes
-eventSchema.index({ type: 1, status: 1, startDateTime: 1 });
-eventSchema.index({ type: 1, status: 1, eventDate: 1 });
-eventSchema.index({ status: 1, createdAt: -1 });
+eventSchema.index({
+  type: 1,
+  status: 1,
+  startDateTime: 1,
+});
+
+eventSchema.index({
+  type: 1,
+  status: 1,
+  eventDate: 1,
+});
+
+eventSchema.index({
+  status: 1,
+  createdAt: -1,
+});
 
 const Event = models.Event || model("Event", eventSchema);
 
