@@ -194,7 +194,7 @@ const validateEventCreateData = (eventData) => {
 
   const typeSpecificFields =
     eventData.type === "gig"
-      ? ["eventDate", "startDateTime", "endDateTime", "venue", "program", "lineup"]
+      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup", "program", "isFree"]
       : eventData.type === "tour"
         ? ["bands", "stops"]
         : [];
