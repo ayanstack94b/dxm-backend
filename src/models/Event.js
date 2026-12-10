@@ -232,11 +232,18 @@ const eventSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    isFree: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
   },
 );
+
+
+
 
 // Prevent gig and tour documents from containing each other's fields
 eventSchema.pre("validate", function () {
@@ -245,6 +252,12 @@ eventSchema.pre("validate", function () {
       this.invalidate("type", "A gig cannot contain tour-specific fields (bands or stops).");
     }
   }
+
+    if (this.isFeatured) {
+      if (!this.poster?.url?.trim() || !this.poster?.publicId?.trim()) {
+        this.invalidate("poster", "A valid poster is required for featured events.");
+      }
+    }
 
   if (this.type === "tour") {
     if (

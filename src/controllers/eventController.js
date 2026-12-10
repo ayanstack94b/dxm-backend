@@ -6,6 +6,20 @@ import {
 import validateEventQuery from "../utils/validateEventQuery.js";
 import { deleteImage } from "../services/cloudinaryService.js";
 
+const getTodayInKolkata = () => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const dateParts = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+};
+
+
 
 // Create a Gig or Tour
 export const createEvent = async (req, res, next) => {
@@ -21,8 +35,6 @@ export const createEvent = async (req, res, next) => {
     next(error);
   }
 };
-
-
 
 // Get all events with optional filters and pagination (Admin)
 export const getEvents = async (req, res, next) => {
@@ -67,11 +79,29 @@ export const getEvents = async (req, res, next) => {
     }
 
     const [events, total] = await Promise.all([
-      Event.find(filter)
-        .sort({ createdAt: -1 })
-        .skip((currentPage - 1) * pageLimit)
-        .limit(pageLimit)
-        .lean(),
+      Event.aggregate([
+        { $match: filter },
+        {
+          $addFields: {
+            sortDate: {
+              $ifNull: [
+                {
+                  $cond: [
+                    { $eq: ["$type", "tour"] },
+                    { $arrayElemAt: ["$stops.date", 0] },
+                    "$eventDate",
+                  ],
+                },
+                "9999-12-31",
+              ],
+            },
+          },
+        },
+        { $sort: { sortDate: 1, createdAt: -1 } },
+        { $skip: (currentPage - 1) * pageLimit },
+        { $limit: pageLimit },
+        { $project: { sortDate: 0 } },
+      ]),
 
       Event.countDocuments(filter),
     ]);
@@ -92,10 +122,12 @@ export const getEvents = async (req, res, next) => {
 };
 
 
+
+
 // Get published events for the public website
 export const getPublicEvents = async (req, res, next) => {
   try {
-    const { type } = req.query;
+    const { type, section } = req.query;
 
     // Validate event type
     if (type && !["gig", "tour"].includes(type)) {
@@ -103,6 +135,17 @@ export const getPublicEvents = async (req, res, next) => {
       error.statusCode = 400;
       throw error;
     }
+
+    // Validate section
+    if (section && !["featured", "upcoming", "past"].includes(section)) {
+      const error = new Error(
+        "Section must be featured, upcoming, or past.",
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const today = getTodayInKolkata();
 
     // Validate pagination and search
     const { currentPage, pageLimit, searchTerm } =
@@ -123,24 +166,113 @@ export const getPublicEvents = async (req, res, next) => {
       };
     }
 
-    const [events, total] = await Promise.all([
-      Event.find(filter)
-        .sort({ createdAt: -1 })
-        .skip((currentPage - 1) * pageLimit)
-        .limit(pageLimit)
-        .lean(),
+    const pipeline = [
+      { $match: filter },
 
-      Event.countDocuments(filter),
+      // Calculate sorting and ending dates
+      {
+        $addFields: {
+          sortDate: {
+            $ifNull: [
+              {
+                $cond: [
+                  { $eq: ["$type", "tour"] },
+                  { $arrayElemAt: ["$stops.date", 0] },
+                  "$eventDate",
+                ],
+              },
+              "9999-12-31",
+            ],
+          },
+          eventEndDate: {
+            $cond: [
+              { $eq: ["$type", "tour"] },
+              { $arrayElemAt: ["$stops.date", -1] },
+              "$eventDate",
+            ],
+          },
+        },
+      },
+    ];
+
+    // Filter Featured, Upcoming and Past sections
+    if (section) {
+      const sectionFilter =
+        section === "featured"
+          ? {
+              isFeatured: true,
+              eventEndDate: { $gte: today },
+            }
+          : section === "upcoming"
+            ? {
+                isFeatured: false,
+                eventEndDate: { $gte: today },
+              }
+            : {
+                eventEndDate: { $lt: today },
+              };
+
+      pipeline.push({ $match: sectionFilter });
+    }
+
+    // Sort chronologically
+    pipeline.push(
+      { $sort: { sortDate: 1, createdAt: -1 } },
+      { $skip: (currentPage - 1) * pageLimit },
+      { $limit: pageLimit },
+      { $project: { sortDate: 0, eventEndDate: 0 } },
+    );
+
+    const [events, total] = await Promise.all([
+      Event.aggregate(pipeline),
+
+      Event.aggregate([
+        { $match: filter },
+        {
+          $addFields: {
+            eventEndDate: {
+              $cond: [
+                { $eq: ["$type", "tour"] },
+                { $arrayElemAt: ["$stops.date", -1] },
+                "$eventDate",
+              ],
+            },
+          },
+        },
+        ...(section
+          ? [
+              {
+                $match:
+                  section === "featured"
+                    ? {
+                        isFeatured: true,
+                        eventEndDate: { $gte: today },
+                      }
+                    : section === "upcoming"
+                      ? {
+                          isFeatured: false,
+                          eventEndDate: { $gte: today },
+                        }
+                      : {
+                          eventEndDate: { $lt: today },
+                        },
+              },
+            ]
+          : []),
+        { $count: "total" },
+      ]),
     ]);
+
+    const totalCount = total[0]?.total || 0;
 
     res.status(200).json({
       success: true,
       data: events,
       pagination: {
-        total,
+        total: totalCount,
         page: currentPage,
         limit: pageLimit,
-        totalPages: Math.ceil(total / pageLimit),
+        totalPages: Math.ceil(totalCount / pageLimit),
       },
     });
   } catch (error) {

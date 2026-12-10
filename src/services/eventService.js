@@ -169,6 +169,7 @@ const validateEventCreateData = (eventData) => {
     "ticketing",
     "status",
     "isFeatured",
+    "isFree",
   ];
 
   const typeSpecificFields =
@@ -218,12 +219,13 @@ const validateEventUpdateData = (updateData, eventType) => {
     "ticketing",
     "status",
     "isFeatured",
+    "isFree",
   ];
 
   // Fields specific to each event type
   const typeSpecificFields =
     eventType === "gig"
-      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup"]
+      ? ["eventDate", "startDateTime", "endDateTime", "venue", "lineup", "isFree"]
       : ["bands", "stops"];
 
   const allowedFields = new Set([...sharedFields, ...typeSpecificFields]);
@@ -266,12 +268,19 @@ export const createEvent = async (eventData) => {
     let createdEvent;
 
     await session.withTransaction(async () => {
-   validateEventCreateData(eventData);
+  validateEventCreateData(eventData);
 
-   if (eventData.type === "gig" && eventData.isFeatured === true) {
-     await enforceFeaturedGigLimit(session);
-   }
+  if (eventData.isFeatured === true) {
+    if (!eventData.poster?.url?.trim() || !eventData.poster?.publicId?.trim()) {
+      const error = new Error("A valid poster is required for featured events.");
+      error.statusCode = 400;
+      throw error;
+    }
+  }
 
+  if (eventData.type === "gig" && eventData.isFeatured === true) {
+    await enforceFeaturedGigLimit(session);
+  }
   const slug = await generateUniqueSlug(eventData.title, session);
 
   const event = new Event({
