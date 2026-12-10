@@ -70,29 +70,7 @@ const venueSchema = new Schema(
   { _id: false },
 );
 
-// Individual tour stop
-const tourStopSchema = new Schema(
-  {
-    city: {
-      type: String,
-      trim: true,
-    },
-    eventName: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-    date: {
-      type: String,
-      trim: true,
-      validate: {
-        validator: (value) => !value || isValidDateOnly(value),
-        message: "Tour stop date must be a valid date in YYYY-MM-DD format.",
-      },
-    },
-  },
-  { _id: false },
-);
+
 
 // External ticketing information
 const ticketingSchema = new Schema(
@@ -119,6 +97,37 @@ const ticketingSchema = new Schema(
   },
   { _id: false },
 );
+
+
+// Individual tour stop
+const tourStopSchema = new Schema(
+  {
+    city: {
+      type: String,
+      trim: true,
+    },
+    eventName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    date: {
+      type: String,
+      trim: true,
+      validate: {
+        validator: (value) => !value || isValidDateOnly(value),
+        message: "Tour stop date must be a valid date in YYYY-MM-DD format.",
+      },
+    },
+    ticketing: {
+      type: ticketingSchema,
+      default: undefined,
+    },
+  },
+  { _id: false },
+);
+
+
 
 const eventSchema = new Schema(
   {

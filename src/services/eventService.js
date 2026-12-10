@@ -98,7 +98,7 @@ const validateNestedEventFields = (data) => {
   const nestedArrayFields = {
     lineup: ["bandName", "linkUrl"],
     bands: ["bandName", "linkUrl"],
-    stops: ["city", "eventName", "date"],
+    stops: ["city", "eventName", "date", "ticketing"],
   };
 
   // Validate nested objects
