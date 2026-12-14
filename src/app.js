@@ -12,7 +12,11 @@ const app = express();
 app.use(helmet());
 
 // CORS
-const allowedOrigins = ["http://localhost:3000", "http://localhost:3001"];
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "https://dxm-frontend.vercel.app",
+];
 
 app.use(
   cors({
