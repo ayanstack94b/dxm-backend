@@ -7,6 +7,7 @@ import env from "./env.js";
 //   apiKey: Boolean(env.cloudinaryApiKey),
 //   apiSecret: Boolean(env.cloudinaryApiSecret),
 // });
+
 cloudinary.config({
   cloud_name: env.cloudinaryCloudName,
   api_key: env.cloudinaryApiKey,

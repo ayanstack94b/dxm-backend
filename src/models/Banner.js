@@ -22,7 +22,7 @@ const bannerSchema = new Schema(
   {
     title: {
       type: String,
-      required: true,
+      default: "",
       trim: true,
     },
 

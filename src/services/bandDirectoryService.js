@@ -1,5 +1,5 @@
 import BandDirectory from "../models/BandDirectory.js";
-
+import { deleteImage } from "./cloudinaryService.js";
 // Escape special regex characters in search input
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -156,6 +156,18 @@ export const deleteBand = async (bandId) => {
     const error = new Error("Band not found");
     error.statusCode = 404;
     throw error;
+  }
+
+  // Delete associated logo from Cloudinary
+  if (deletedBand.logo?.publicId) {
+    try {
+      await deleteImage(deletedBand.logo.publicId);
+    } catch (error) {
+      console.error(
+        "Failed to delete band logo from Cloudinary:",
+        error.message,
+      );
+    }
   }
 
   return deletedBand;
