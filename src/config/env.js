@@ -8,11 +8,10 @@ for (const variable of requiredEnvVars) {
     process.exit(1);
   }
 }
-console.log("Cloudinary env diagnostic:", {
-  cloudName: Boolean(process.env.CLOUDINARY_CLOUD_NAME),
-  apiKey: Boolean(process.env.CLOUDINARY_API_KEY),
-  apiSecret: Boolean(process.env.CLOUDINARY_API_SECRET),
-});
+console.log(
+  "Cloudinary variable names:",
+  Object.keys(process.env).filter((key) => key.toLowerCase().includes("cloudinary")),
+);
 const env = {
   port: Number(process.env.PORT) || 5000,
   mongodbUri: process.env.MONGODB_URI,
