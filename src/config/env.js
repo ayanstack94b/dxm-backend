@@ -8,10 +8,10 @@ for (const variable of requiredEnvVars) {
     process.exit(1);
   }
 }
-console.log(
-  "Cloudinary variable names:",
-  Object.keys(process.env).filter((key) => key.toLowerCase().includes("cloudinary")),
-);
+// console.log(
+//   "Cloudinary variable names:",
+//   Object.keys(process.env).filter((key) => key.toLowerCase().includes("cloudinary")),
+// );
 const env = {
   port: Number(process.env.PORT) || 5000,
   mongodbUri: process.env.MONGODB_URI,
