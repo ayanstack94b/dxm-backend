@@ -16,11 +16,11 @@ const allowedOrigins = [
   "http://localhost:3000",
   "http://localhost:3001",
   "https://dxm-frontend.vercel.app",
+  "https://dxm-admin-ayanstack94bs-projects.vercel.app",
 ];
 
 app.use(
   cors({
-    
     origin: (origin, callback) => {
       console.log("CORS request origin:", origin);
       if (!origin || allowedOrigins.includes(origin)) {
