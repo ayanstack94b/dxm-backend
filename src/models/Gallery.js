@@ -19,7 +19,7 @@ const galleryImageSchema = new Schema(
   { _id: false },
 );
 
-// Historical event information stored with the photograph
+// Snapshot of the associated Event
 const eventSnapshotSchema = new Schema(
   {
     title: {
@@ -46,28 +46,6 @@ const eventSnapshotSchema = new Schema(
       default: "",
     },
     city: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-  },
-  { _id: false },
-);
-
-// Historical band information and optional BandDirectory reference
-const galleryBandSchema = new Schema(
-  {
-    band: {
-      type: Schema.Types.ObjectId,
-      ref: "BandDirectory",
-      default: null,
-    },
-    bandName: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    linkUrl: {
       type: String,
       trim: true,
       default: "",
@@ -125,23 +103,19 @@ const gallerySchema = new Schema(
       default: null,
     },
 
+    // Preserves event details if the original Event changes
     eventSnapshot: {
       type: eventSnapshotSchema,
       default: null,
     },
 
-    // Used only when the photograph belongs to a specific Tour stop
+    // Optional association with an individual Tour stop
     tourStop: {
       type: tourStopSnapshotSchema,
       default: null,
     },
 
-    bands: {
-      type: [galleryBandSchema],
-      default: [],
-    },
-
-    // Used for standalone photographs and as a fallback sorting date
+    // Used for standalone photographs
     photoDate: {
       type: Date,
       default: null,
@@ -169,10 +143,9 @@ const gallerySchema = new Schema(
   },
 );
 
-// Query and sorting indexes
+// Database indexes
 gallerySchema.index({ status: 1, createdAt: -1 });
 gallerySchema.index({ event: 1 });
-gallerySchema.index({ "bands.band": 1 });
 gallerySchema.index({ status: 1, isFeatured: 1, displayOrder: 1 });
 
 const Gallery = models.Gallery || model("Gallery", gallerySchema);
