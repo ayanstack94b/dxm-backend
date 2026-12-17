@@ -5,7 +5,7 @@ import adminEventRoutes from "./adminEventRoutes.js";
 import authRoutes from "./authRoutes.js";
 import dashboardRoutes from "./dashboardRoutes.js";
 import bannerRoutes from "./bannerRoutes.js";
-
+import galleryRoutes from "./galleryRoutes.js";
 
 const router = express.Router();
 
@@ -34,5 +34,8 @@ router.use("/dashboard", dashboardRoutes);
 
 // Banner management
 router.use("/banners", bannerRoutes);
+
+// Gallery management
+router.use("/gallery", galleryRoutes);
 
 export default router;

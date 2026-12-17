@@ -19,8 +19,6 @@ const getTodayInKolkata = () => {
   return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
 };
 
-
-
 // Create a Gig or Tour
 export const createEvent = async (req, res, next) => {
   try {
@@ -120,9 +118,6 @@ export const getEvents = async (req, res, next) => {
     next(error);
   }
 };
-
-
-
 
 // Get published events for the public website
 export const getPublicEvents = async (req, res, next) => {
@@ -280,8 +275,6 @@ export const getPublicEvents = async (req, res, next) => {
   }
 };
 
-
-
 // Get one published event by slug for the public website
 export const getPublicEventBySlug = async (req, res, next) => {
   try {
@@ -304,9 +297,6 @@ export const getPublicEventBySlug = async (req, res, next) => {
     next(error);
   }
 };
-
-
-
 
 // Get one event by ID
 export const getEventById = async (req, res, next) => {

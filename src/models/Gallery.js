@@ -121,12 +121,7 @@ const gallerySchema = new Schema(
       default: null,
     },
 
-    status: {
-      type: String,
-      enum: ["draft", "published", "archived"],
-      default: "draft",
-      index: true,
-    },
+
 
     isFeatured: {
       type: Boolean,
@@ -144,9 +139,7 @@ const gallerySchema = new Schema(
 );
 
 // Database indexes
-gallerySchema.index({ status: 1, createdAt: -1 });
 gallerySchema.index({ event: 1 });
-gallerySchema.index({ status: 1, isFeatured: 1, displayOrder: 1 });
 
 const Gallery = models.Gallery || model("Gallery", gallerySchema);
 

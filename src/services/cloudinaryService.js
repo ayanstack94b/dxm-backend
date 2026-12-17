@@ -24,13 +24,19 @@ const uploadImage = (fileBuffer, folder) => {
 };
 
 const deleteImage = async (publicId) => {
- if (!publicId) {
-   return;
- } 
+  if (!publicId) {
+    throw new Error("Cloudinary image public ID is missing.");
+  }
 
-  return cloudinary.uploader.destroy(publicId, {
+  const result = await cloudinary.uploader.destroy(publicId, {
     resource_type: "image",
   });
+
+  if (result.result !== "ok") {
+    throw new Error(`Cloudinary image deletion failed: ${result.result}`);
+  }
+
+  return result;
 };
 
 export { uploadImage, deleteImage };

@@ -28,12 +28,12 @@ const errorHandler = (err, req, res, _next) => {
       });
     }
 
-    if (err.code === "LIMIT_FILE_COUNT") {
-      return res.status(400).json({
-        success: false,
-        message: "Only one image can be uploaded at a time.",
-      });
-    }
+   if (err.code === "LIMIT_FILE_COUNT") {
+     return res.status(400).json({
+       success: false,
+       message: "You can upload a maximum of 15 photographs at a time.",
+     });
+   }
 
     return res.status(400).json({
       success: false,

@@ -320,6 +320,13 @@ const eventSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    // Total Gallery photographs associated with this event
+    galleryPhotoCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 15,
+    },
   },
   {
     timestamps: true,
