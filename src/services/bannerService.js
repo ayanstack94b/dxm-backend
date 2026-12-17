@@ -2,17 +2,20 @@ import mongoose from "mongoose";
 import Banner from "../models/Banner.js";
 import { uploadImage, deleteImage } from "./cloudinaryService.js";
 
-// Get published banners for the public website
-export const getPublicBanners = async () => {
-  return Banner.find({ status: "published" })
+// Get published banners for the public website by category
+export const getPublicBanners = async (category = "events") => {
+  return Banner.find({
+    category,
+    status: "published",
+  })
     .sort({ displayOrder: 1, createdAt: -1 })
     .select("-__v")
     .lean();
 };
 
-// Get all banners for admin dashboard
-export const getAllBanners = async () => {
-  return Banner.find().sort({ displayOrder: 1, createdAt: -1 }).select("-__v").lean();
+// Get all banners for admin dashboard by category
+export const getAllBanners = async (category = "events") => {
+  return Banner.find({ category }).sort({ displayOrder: 1, createdAt: -1 }).select("-__v").lean();
 };
 
 // Get a single banner by ID
@@ -62,7 +65,13 @@ export const updateBanner = async (bannerId, updateData) => {
     oldImagePublicId = banner.image?.publicId || null;
   }
 
-  Object.assign(banner, updateData);
+  const { category, ...rest } = updateData;
+
+  Object.assign(banner, rest);
+
+  if (category !== undefined) {
+    banner.category = category;
+  }
 
   const updatedBanner = await banner.save();
 

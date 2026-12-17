@@ -38,6 +38,13 @@ const bannerSchema = new Schema(
       default: "",
     },
 
+    category: {
+      type: String,
+      enum: ["events", "gallery"],
+      default: "events",
+      required: true,
+    },
+
     image: {
       type: imageSchema,
       default: undefined,
@@ -76,7 +83,11 @@ const bannerSchema = new Schema(
   },
 );
 
-bannerSchema.index({ status: 1, displayOrder: 1 });
+bannerSchema.index({
+  category: 1,
+  status: 1,
+  displayOrder: 1,
+});
 
 const Banner = models.Banner || model("Banner", bannerSchema);
 

@@ -11,7 +11,15 @@ import {
 // Get published banners for the public website
 export const getPublicBanners = async (req, res, next) => {
   try {
-    const banners = await fetchPublicBanners();
+    const category = req.query.category || "events";
+
+    if (!["events", "gallery"].includes(category)) {
+      const error = new Error("Invalid banner category.");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const banners = await fetchPublicBanners(category);
 
     res.status(200).json({
       success: true,
@@ -26,7 +34,15 @@ export const getPublicBanners = async (req, res, next) => {
 // Get all banners for admin dashboard
 export const getAllBanners = async (req, res, next) => {
   try {
-    const banners = await fetchAllBanners();
+    const category = req.query.category || "events";
+
+    if (!["events", "gallery"].includes(category)) {
+      const error = new Error("Invalid banner category.");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const banners = await fetchAllBanners(category);
 
     res.status(200).json({
       success: true,
