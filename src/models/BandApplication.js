@@ -124,7 +124,9 @@ const bandApplicationSchema = new Schema(
       validate: [
         {
           validator(value) {
-            if (!value) {return true;}
+            if (!value) {
+              return true;
+            }
 
             try {
               const url = new URL(value);
@@ -202,29 +204,15 @@ const bandApplicationSchema = new Schema(
     preferredRegions: {
       type: [String],
       default: [],
-      enum: [
-        "India",
-        "South Asia",
-        "Southeast Asia",
-        "East Asia",
-        "Middle East",
-        "Europe",
-        "United Kingdom",
-        "North America",
-        "South America",
-        "Australia",
-        "Africa",
-        "Worldwide",
-      ],
       validate: {
         validator(regions) {
           if (this.applicationType === "touring_booking") {
-            return regions.length >= 1;
+            return Array.isArray(regions) && regions.some((region) => region.trim().length > 0);
           }
 
           return true;
         },
-        message: "Select at least one preferred touring region.",
+        message: "Enter at least one preferred touring region.",
       },
     },
 
