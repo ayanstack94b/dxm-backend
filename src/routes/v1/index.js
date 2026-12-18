@@ -6,6 +6,9 @@ import authRoutes from "./authRoutes.js";
 import dashboardRoutes from "./dashboardRoutes.js";
 import bannerRoutes from "./bannerRoutes.js";
 import galleryRoutes from "./galleryRoutes.js";
+import bandApplicationRoutes from "./bandApplicationRoutes.js";
+import adminBandApplicationRoutes from "./adminBandApplicationRoutes.js";
+
 
 const router = express.Router();
 
@@ -19,6 +22,12 @@ router.get("/health", (req, res) => {
 
 // Authentication
 router.use("/auth", authRoutes);
+
+// Band application management — protected admin routes first
+router.use("/band-applications/admin", adminBandApplicationRoutes);
+
+// Public band application submission
+router.use("/band-applications", bandApplicationRoutes);
 
 // Admin event management — register before the public slug route
 router.use("/events/admin", adminEventRoutes);

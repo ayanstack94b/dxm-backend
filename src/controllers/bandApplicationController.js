@@ -1,3 +1,5 @@
+import BandApplication from "../models/BandApplication.js";
+
 import {
   createBandApplication as createBandApplicationService,
   getApplications as getApplicationsService,
@@ -34,6 +36,29 @@ export const getApplications = async (req, res, next) => {
   }
 };
 
+// Get a single band application by ID (Admin)
+export const getApplicationById = async (req, res, next) => {
+  try {
+    const application = await BandApplication.findById(req.params.applicationId)
+      .populate("reviewedBy", "name email")
+      .populate("repliedBy", "name email")
+      .lean();
+
+    if (!application) {
+      const error = new Error("Application not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Update application review status (Admin)
 export const updateApplicationStatus = async (req, res, next) => {
   try {
@@ -52,4 +77,3 @@ export const updateApplicationStatus = async (req, res, next) => {
     next(error);
   }
 };
-

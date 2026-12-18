@@ -1,13 +1,59 @@
 import mongoose from "mongoose";
 
-const bandApplicationSchema = new mongoose.Schema(
+const { Schema, model, models } = mongoose;
+
+const isValidHttpUrl = (value) => {
+  if (!value) {return false;}
+
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol);
+  } catch {
+    return false;
+  }
+};
+
+// Reusable external URL
+const urlField = {
+  type: String,
+  trim: true,
+  maxlength: 2048,
+  validate: {
+    validator: (value) => !value || isValidHttpUrl(value),
+    message: "Please provide a valid HTTP or HTTPS URL.",
+  },
+};
+
+// Reusable list of external URLs
+const urlListSchema = new Schema(
   {
+    label: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "",
+    },
+    url: {
+      ...urlField,
+      required: true,
+    },
+  },
+  { _id: false },
+);
+
+// Main Band Application Schema
+const bandApplicationSchema = new Schema(
+  {
+    // Application category
+    // demo_submission = Record Label
+    // touring_booking = Touring
     applicationType: {
       type: String,
       required: true,
       enum: ["demo_submission", "touring_booking"],
     },
 
+    // Band information
     bandName: {
       type: String,
       required: true,
@@ -47,6 +93,21 @@ const bandApplicationSchema = new mongoose.Schema(
       },
     },
 
+    introduction: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+
+    // Contact information
+    contactPerson: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+    },
+
     officialEmail: {
       type: String,
       required: true,
@@ -56,103 +117,81 @@ const bandApplicationSchema = new mongoose.Schema(
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
 
+    // External links
     instagramUrl: {
-      type: String,
-      required: true,
-      trim: true,
-      validate: {
-        validator(value) {
-          try {
-            const url = new URL(value);
+      ...urlField,
+      default: "",
+      validate: [
+        {
+          validator(value) {
+            if (!value) {return true;}
 
-            return (
-              url.protocol === "https:" &&
-              ["instagram.com", "www.instagram.com"].includes(url.hostname) &&
-              url.pathname.length > 1
-            );
-          } catch {
-            return false;
-          }
+            try {
+              const url = new URL(value);
+
+              return (
+                url.protocol === "https:" &&
+                ["instagram.com", "www.instagram.com"].includes(url.hostname) &&
+                url.pathname.length > 1
+              );
+            } catch {
+              return false;
+            }
+          },
+          message: "Please provide a valid Instagram profile URL.",
         },
-        message: "Please provide a valid Instagram profile URL.",
-      },
+      ],
     },
 
     epkLink: {
-      type: String,
-      trim: true,
+      ...urlField,
       required: true,
+    },
 
+    musicLinks: {
+      type: [urlListSchema],
+      required: true,
       validate: {
-        validator(value) {
-          if (!value) {
-            return true;
-          }
-
-          try {
-            const url = new URL(value);
-
-            return url.protocol === "https:" || url.protocol === "http:";
-          } catch {
-            return false;
-          }
+        validator(links) {
+          return links.length >= 1 && links.length <= 10;
         },
-        message: "EPK link must be a valid HTTP or HTTPS URL.",
+        message: "Provide at least one music link. Maximum 10 links.",
       },
     },
 
-    musicLink: {
-      type: String,
-      trim: true,
-      required: true,
+    albumLinks: {
+      type: [urlListSchema],
+      default: [],
       validate: {
-        validator(value) {
-          if (!value) {
-            return true;
-          }
-
-          try {
-            const url = new URL(value);
-
-            return url.protocol === "https:" || url.protocol === "http:";
-          } catch {
-            return false;
-          }
+        validator(links) {
+          return links.length <= 10;
         },
-        message: "Music link must be a valid HTTP or HTTPS URL.",
+        message: "Maximum 10 album links are allowed.",
       },
     },
 
     logoLink: {
-      type: String,
-      trim: true,
-      maxlength: 2048,
+      ...urlField,
       default: "",
+    },
+
+    socialLinks: {
+      type: [urlListSchema],
+      default: [],
       validate: {
-        validator(value) {
-          if (!value) {
-            return true;
-          }
-
-          try {
-            const url = new URL(value);
-
-            return url.protocol === "https:" && url.hostname === "drive.google.com";
-          } catch {
-            return false;
-          }
+        validator(links) {
+          return links.length <= 10;
         },
-        message: "Please provide a valid Google Drive link.",
+        message: "Maximum 10 social links are allowed.",
       },
     },
 
-    introduction: {
-      type: String,
-      trim: true,
-      maxlength: 1000,
+    liveVideoLink: {
+      ...urlField,
       default: "",
     },
 
+    // Touring-specific information
     touringExperience: {
       type: String,
       trim: true,
@@ -189,6 +228,36 @@ const bandApplicationSchema = new mongoose.Schema(
       },
     },
 
+    // Record Label-specific information
+    releaseStatus: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "",
+    },
+
+    discography: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+
+    upcomingReleases: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+
+    partnershipGoals: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+
+    // Additional information
     additionalRequirements: {
       type: String,
       trim: true,
@@ -196,19 +265,42 @@ const bandApplicationSchema = new mongoose.Schema(
       default: "",
     },
 
+    // Admin-only application management
     status: {
       type: String,
-      enum: ["new", "reviewing", "contacted", "accepted", "rejected"],
+      enum: ["new", "reviewing", "replied", "accepted", "rejected"],
       default: "new",
     },
 
     reviewedBy: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "Admin",
       default: null,
     },
 
     reviewedAt: {
+      type: Date,
+      default: null,
+    },
+
+    repliedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
+    },
+
+    repliedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Used by the backend reminder system
+    reminderDueAt: {
+      type: Date,
+      default: null,
+    },
+
+    lastReminderAt: {
       type: Date,
       default: null,
     },
@@ -225,7 +317,14 @@ const bandApplicationSchema = new mongoose.Schema(
   },
 );
 
+// Indexes for admin dashboard filtering and reminders
+bandApplicationSchema.index({ applicationType: 1, status: 1, createdAt: -1 });
+
+bandApplicationSchema.index({ status: 1, reminderDueAt: 1 });
+
+bandApplicationSchema.index({ officialEmail: 1 });
+
 const BandApplication =
-  mongoose.models.BandApplication || mongoose.model("BandApplication", bandApplicationSchema);
+  models.BandApplication || model("BandApplication", bandApplicationSchema, "bandapplications");
 
 export default BandApplication;
