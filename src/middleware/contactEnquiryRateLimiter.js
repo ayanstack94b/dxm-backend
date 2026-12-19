@@ -10,12 +10,6 @@ const contactEnquiryRateLimiter = rateLimit({
   keyGenerator: (req) => {
     const railwayClientIp = req.get("x-real-ip")?.trim();
 
-    // temporary test
-console.log("[Contact Rate Limiter]", {
-  railwayClientIp,
-  expressIp: req.ip,
-  selectedIp: railwayClientIp && isIP(railwayClientIp) ? railwayClientIp : req.ip,
-});
 
     if (railwayClientIp && isIP(railwayClientIp)) {
       return ipKeyGenerator(railwayClientIp);
