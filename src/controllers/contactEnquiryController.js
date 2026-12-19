@@ -11,10 +11,16 @@ export const submitContactEnquiry = async (req, res, next) => {
   try {
     const result = await createContactEnquiry(req.body);
 
+    const enquiry = result.enquiry?.toObject ? result.enquiry.toObject() : null;
+
+    if (enquiry) {
+      delete enquiry.__v;
+    }
+
     return res.status(201).json({
       success: true,
       message: "Your enquiry has been submitted successfully.",
-      data: result.enquiry,
+      data: enquiry,
     });
   } catch (error) {
     next(error);
