@@ -8,7 +8,8 @@ import bannerRoutes from "./bannerRoutes.js";
 import galleryRoutes from "./galleryRoutes.js";
 import bandApplicationRoutes from "./bandApplicationRoutes.js";
 import adminBandApplicationRoutes from "./adminBandApplicationRoutes.js";
-
+import contactEnquiryRoutes from "./contactEnquiryRoutes.js";
+import adminContactEnquiryRoutes from "./adminContactEnquiryRoutes.js";
 
 const router = express.Router();
 
@@ -28,6 +29,12 @@ router.use("/band-applications/admin", adminBandApplicationRoutes);
 
 // Public band application submission
 router.use("/band-applications", bandApplicationRoutes);
+
+// Contact enquiry management — protected admin routes first
+router.use("/contact-enquiries/admin", adminContactEnquiryRoutes);
+
+// Public contact enquiry submission
+router.use("/contact-enquiries", contactEnquiryRoutes);
 
 // Admin event management — register before the public slug route
 router.use("/events/admin", adminEventRoutes);
