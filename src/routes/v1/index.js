@@ -10,6 +10,8 @@ import bandApplicationRoutes from "./bandApplicationRoutes.js";
 import adminBandApplicationRoutes from "./adminBandApplicationRoutes.js";
 import contactEnquiryRoutes from "./contactEnquiryRoutes.js";
 import adminContactEnquiryRoutes from "./adminContactEnquiryRoutes.js";
+import subscriptionRoutes from "../subscription.routes.js";
+
 
 const router = express.Router();
 
@@ -35,6 +37,9 @@ router.use("/contact-enquiries/admin", adminContactEnquiryRoutes);
 
 // Public contact enquiry submission
 router.use("/contact-enquiries", contactEnquiryRoutes);
+
+// Newsletter subscriptions
+router.use("/subscriptions", subscriptionRoutes);
 
 // Admin event management — register before the public slug route
 router.use("/events/admin", adminEventRoutes);
