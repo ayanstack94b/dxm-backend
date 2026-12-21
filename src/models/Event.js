@@ -137,7 +137,8 @@ const ticketingSchema = new Schema(
   {
     platform: {
       type: String,
-      enum: ["BookMyShow", "SkillBox", "Paytm Insider", "Band Adda", "Sort My Scene", "Other"],
+      trim: true,
+      default: "",
     },
 
     customPlatformName: {
