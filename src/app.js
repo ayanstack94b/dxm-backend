@@ -15,6 +15,11 @@ app.use(helmet());
 const allowedOrigins = [
   "http://localhost:3000",
   "http://localhost:3001",
+
+  // Netlify
+  "https://dxm-india.netlify.app",
+
+  // Existing Vercel deployments — temporary
   "https://dxm-frontend.vercel.app",
   "https://dxm-admin.vercel.app",
   "https://dxm-admin-ayanstack94bs-projects.vercel.app",
