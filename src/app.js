@@ -18,6 +18,7 @@ const allowedOrigins = [
 
   // Netlify
   "https://dxm-india.netlify.app",
+  "https://dxm-admin.netlify.app",
 
   // Existing Vercel deployments — temporary
   "https://dxm-frontend.vercel.app",
